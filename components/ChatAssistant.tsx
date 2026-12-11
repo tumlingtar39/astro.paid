@@ -68,6 +68,37 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ lang }) => {
     setInput('');
     setIsLoading(true);
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const lower = query.toLowerCase();
+      let offlineText =
+        lang === 'ne'
+          ? `अफलाइन मोड सक्रिय छ।\n\nतपाईँको प्रश्न "${query}" का लागि वैदिक मार्गदर्शन:\n• कुण्डली, १७ कुण्डली चिना, दशा गणना, पञ्चाङ्ग, राशिफल, वास्तु, अंक ज्योतिष, गोत्रावली, मन्त्र र पूजा पाठ–भागवत पुराणका सबै खण्डहरू अहिले इन्टरनेट बिना नै पूर्ण रूपमा चल्दछन्।\n• लाइभ एआई संवाद सेवाको लागि मात्र इन्टरनेट जडान आवश्यक पर्दछ।`
+          : `Offline mode active.\n\nRegarding "${query}":\n• Kundali, 17-Chart Cheena, Dasha, Panchang, Rashifal, Vastu, Numerology, Gotrawali, Mantras, and Puja Path / Bhagavata Purana work 100% offline.\n• Only live AI chat requires an active internet connection.`;
+
+      if (lower.includes('वास्तु') || lower.includes('vastu')) {
+        offlineText =
+          lang === 'ne'
+            ? 'अफलाइन वैदिक वास्तु सुझाव:\n• घर वा कार्यालयको ईशान कोण (उत्तर–पूर्व) सफा, उज्यालो र हल्का राख्नुहोस्।\n• मुख्य मेनुबाट "वास्तु" खण्ड खोलेर सबै कोठा र दिशाको विस्तृत विश्लेषण हेर्न सक्नुहुन्छ।'
+            : 'Offline Vastu Guidance:\n• Keep the North-East (Ishaan) corner clean and bright.\n• Open the Vastu section from the main menu for full offline room & direction analysis.';
+      } else if (lower.includes('अंक') || lower.includes('numerology')) {
+        offlineText =
+          lang === 'ne'
+            ? 'अफलाइन अंक ज्योतिष सुझाव:\n• मुख्य मेनुको "अंकशास्त्र" खण्डमा गई जन्म मिति र नाम राखी मूलांक, भाग्यांक र नामांक तुरुन्त अफलाइनमै निकाल्न सक्नुहुन्छ।'
+            : 'Offline Numerology Guidance:\n• Open the Numerology section from the main menu to compute your Mulank, Bhagyank, and Namank completely offline.';
+      }
+
+      const offlineReply: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'assistant',
+        text: offlineText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        topic: topicCategory || 'general',
+      };
+      setMessages((prev) => [...prev, offlineReply]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -100,8 +131,8 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({ lang }) => {
         id: (Date.now() + 1).toString(),
         sender: 'assistant',
         text: lang === 'ne'
-          ? 'क्षमा गर्नुहोला, उत्तर प्राप्त गर्दा त्रुटि भयो। कृपया आफ्नो प्रश्न पुनः सोध्नुहोस्।'
-          : 'Sorry, an error occurred while connecting to the assistant. Please try asking again.',
+          ? 'क्षमा गर्नुहोला, उत्तर प्राप्त गर्दा नेटवर्क समस्या आयो। कुण्डली, पञ्चाङ्ग, वास्तु र पूजा पाठका सबै सेवाहरू अफलाइनमै प्रयोग गर्न सकिन्छ।'
+          : 'Unable to reach live AI right now. All Kundali, Panchang, Vastu, and Scripture sections remain available offline.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setMessages(prev => [...prev, errorMsg]);

@@ -3,6 +3,44 @@
 
 import { Language, RashifalItem } from '../types';
 import { ALL_RASHI_FORECASTS } from '../data/rashiForecasts';
+import {
+  calculateFullKundali,
+  getSamvatsaraAtBirth,
+  RASHI_NAMES,
+} from './kundaliEngine';
+import { convertADToBS, NEPALI_MONTHS_NE } from './nepaliCalendar';
+import { NEPAL_77_DISTRICTS, WORLD_COUNTRIES, CityPreset } from './cityPresets';
+
+export const NEPAL_STD_TZ_HOURS = 5.75; // UTC+05:45 (Nepal Standard Time)
+
+export interface NstTimeConversion {
+  formattedNe: string;
+  formattedEn: string;
+  dayShift: -1 | 0 | 1;
+  dayShiftNe: string;
+  dayShiftEn: string;
+  targetDateIso: string;
+}
+
+export interface NstSyncDetail {
+  localTzHours: number;
+  localUtcLabel: string;
+  nstUtcLabel: string;
+  diffMinutesFromNst: number;
+  diffLabelNe: string;
+  diffLabelEn: string;
+  isAbroad: boolean;
+  sunriseNst: string;
+  sunsetNst: string;
+  abhijitNst: string;
+  rahuKaalNst: string;
+  tithiEndNst: string;
+  nakshatraEndNst: string;
+  nepalSunriseTithi: string;
+  sunriseTithiMatchesNepal: boolean;
+  ritualSyncNoteNe: string;
+  ritualSyncNoteEn: string;
+}
 
 export interface ShubhaSaitDetail {
   shubhaBela: string;
@@ -14,6 +52,21 @@ export interface ShubhaSaitDetail {
   pasniVyaparSait: string;
 }
 
+export interface PlanetaryTransitItem {
+  id: string;
+  nameNe: string;
+  nameEn: string;
+  symbol: string;
+  rashiNe: string;
+  rashiEn: string;
+  rashiIndex: number;
+  degreeStr: string;
+  nakshatraNe: string;
+  nakshatraPad: number;
+  isRetrograde: boolean;
+  isHighlight?: boolean;
+}
+
 export interface PanchangDetail {
   adDate: string; // e.g., "2026-08-07"
   englishDate: string; // e.g., "August 7, 2026"
@@ -23,45 +76,59 @@ export interface PanchangDetail {
   bsDay: number;
   dayNameNe: string;
   dayNameEn: string;
+  varaNe: string;
   vikramSamvat: string;
   nepalSamvat: string;
   shakaSamvat: string;
-  samvatsara: string; // e.g. "सिद्धार्थी संवत्सर"
+  samvatsara: string; // e.g. "रौद्र संवत्सर"
+  solarMasa: string;
+  chandraMasa: string;
   locationNameNe: string;
   locationDesc: string;
   paksha: string; // Shukla Paksha or Krishna Paksha
   ayana: string; // Uttarayana or Dakshinayana
   ritu: string; // Vasant, Grishma, Varsha, Sharad, Hemant, Shishir
-  
+
   tithi: string;
   tithiNumber: number;
   tithiEndApprox: string;
-  
+  tithiEndsToday?: boolean;
+  isExactMoment?: boolean;
+
   nakshatra: string;
   nakshatraPad: number;
   nakshatraEndApprox: string;
-  
+
   yoga: string;
   karana: string;
-  
+
   sunrise: string;
   sunset: string;
   moonrise: string;
   moonset: string;
-  
+
   sunSign: string;
   moonSign: string;
-  
+  guruSign: string;
+  mangalSign: string;
+  budhaSign: string;
+  shukraSign: string;
+  shaniSign: string;
+  rahuSign: string;
+  ketuSign: string;
+  planetaryTransits: PlanetaryTransitItem[];
+
   abhijitMuhurat: string;
   rahuKaal: string;
   yamaganda: string;
   gulikaiKaal: string;
-  
+
   dishaShool: string;
   dishaShoolRemedy: string;
-  
+
   shubhaSait: ShubhaSaitDetail;
   specialEvents: string[];
+  nstSync: NstSyncDetail;
 }
 
 // Days of week
@@ -80,232 +147,649 @@ export function toDevanagariDigits(num: number | string): string {
   return String(num).replace(/\d/g, (d) => devDigits[parseInt(d, 10)]);
 }
 
-// Convert AD Date to BS Date (accurate for 2020 - 2030)
+// Convert AD Date to BS Date using exact Nepali Calendar lookup table
 export function convertADtoBS(date: Date): { year: number; month: number; day: number; monthName: string; formatted: string } {
-  // Reference Anchor: April 14, 2026 AD = Baisakh 1, 2083 BS
-  const refAD = new Date(2026, 3, 14); // 2026-04-14
-  const refBSYear = 2083;
-  
-  // Month lengths for 2083 BS
-  const bsMonthLengths2083 = [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30]; // 365 days
-  
-  const diffTime = date.getTime() - refAD.getTime();
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-  
-  let currentBSYear = refBSYear;
-  let dayOffset = diffDays;
-  
-  if (dayOffset >= 0) {
-    while (dayOffset >= 365) {
-      dayOffset -= 365;
-      currentBSYear++;
-    }
-    
-    let m = 0;
-    while (m < 12 && dayOffset >= bsMonthLengths2083[m]) {
-      dayOffset -= bsMonthLengths2083[m];
-      m++;
-    }
-    
-    const bsMonth = m + 1;
-    const bsDay = dayOffset + 1;
-    const monthName = BS_MONTHS_NE[m];
-    const formatted = `${toDevanagariDigits(currentBSYear)} ${monthName} ${toDevanagariDigits(bsDay)} गते`;
-    
-    return { year: currentBSYear, month: bsMonth, day: bsDay, monthName, formatted };
-  } else {
-    // Before April 14, 2026
-    let absDays = Math.abs(dayOffset);
-    let m = 0; // Starting at Baisakh 1, going backward
-    let year = currentBSYear;
-    
-    while (absDays > 0) {
-      m--;
-      if (m < 0) {
-        m = 11;
-        year--;
-      }
-      const daysInM = bsMonthLengths2083[m];
-      if (absDays <= daysInM) {
-        const bsDay = daysInM - absDays + 1;
-        const monthName = BS_MONTHS_NE[m];
-        const formatted = `${toDevanagariDigits(year)} ${monthName} ${toDevanagariDigits(bsDay)} गते`;
-        return { year, month: m + 1, day: bsDay, monthName, formatted };
-      }
-      absDays -= daysInM;
-    }
-    
-    return { year: 2083, month: 4, day: 22, monthName: 'श्रावण', formatted: '२०८३ श्रावण २२ गते' };
-  }
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const bs = convertADToBS(y, m, d);
+  const monthName = NEPALI_MONTHS_NE[(bs.month || 1) - 1] || BS_MONTHS_NE[(bs.month || 1) - 1] || 'बैशाख';
+  const formatted = `${toDevanagariDigits(bs.year)} ${monthName} ${toDevanagariDigits(bs.day)} गते`;
+  return {
+    year: bs.year,
+    month: bs.month,
+    day: bs.day,
+    monthName,
+    formatted,
+  };
 }
-
-// Samvatsara 60 Jovian Year Cycle Names
-const SAMVATSARA_NAMES = [
-  'प्रभव (Prabhava)', 'विभव (Vibhava)', 'शुक्ल (Shukla)', 'प्रमोद (Pramoda)', 'प्रजापति (Prajapati)',
-  'अंगिरा (Angira)', 'श्रीमुख (Shrimukha)', 'भाव (Bhava)', 'युवा (Yuva)', 'धाता (Dhata)',
-  'ईश्वर (Ishwara)', 'बहुधान्य (Bahudhanya)', 'प्रमाथी (Pramathi)', 'विक्रम (Vikrama)', 'वृषप्रजा (Vrishapraja)',
-  'चित्रभानु (Chitrabhanu)', 'सुभानु (Subhanu)', 'तारण (Tarana)', 'पार्थिव (Parthiva)', 'व्यय (Vyaya)',
-  'सर्वजित् (Sarvajit)', 'सर्वधारी (Sarvadhari)', 'विरोधी (Virodhi)', 'विकृति (Vikriti)', 'खर (Khara)',
-  'नन्दन (Nandana)', 'विजय (Vijaya)', 'जय (Jaya)', 'मन्मथ (Manmatha)', 'दुर्मुख (Durmukha)',
-  'हेमलम्ब (Hemalamba)', 'विलम्ब (Vilamba)', 'विकारी (Vikari)', 'शर्वरी (Sharvari)', 'प्लव (Plava)',
-  'शुभकृत् (Shubhakrit)', 'शोभकृत् (Shobhakrit)', 'क्रोधी (Krodhi)', 'विश्वावसु (Viswavasu)', 'पराभव (Parabhava)',
-  'प्लवंग (Plavanga)', 'कीलक (Kilaka)', 'सौम्य (Saumya)', 'साधारण (Sadharana)', 'विरोधकृत् (Virodhakrit)',
-  'परिधावी (Paridhavi)', 'प्रमादी (Pramadi)', 'आनन्द (Ananda)', 'राक्षस (Rakshasa)', 'नल (Nala)',
-  'पिंगल (Pingala)', 'कालयुक्त (Kalayukta)', 'सिद्धार्थी (Siddharthi)', 'रौद्र (Raudra)', 'दुर्मति (Durmati)',
-  'दुन्दुभी (Dundubhi)', 'रुधिरोद्गारी (Rudhirodgari)', 'रक्ताक्ष (Raktaksha)', 'क्रोधन (Krodhana)', 'क्षय (Kshaya)'
-];
 
 export function getSamvatsaraName(bsYear: number): string {
-  const index = (bsYear + 9) % 60;
-  return SAMVATSARA_NAMES[index] || 'सिद्धार्थी (Siddharthi)';
+  const s = getSamvatsaraAtBirth(bsYear);
+  return `${s.ne} (${s.en})`;
 }
 
-// Location configurations with longitude sunrise offset
-export const LOCATION_CONFIGS: { [key: string]: { nameNe: string; nameEn: string; minOffset: number; desc: string } } = {
-  Kathmandu: { nameNe: 'काठमाडौँ', nameEn: 'Kathmandu', minOffset: 0, desc: 'नेपाल केन्द्रीय मानक समय' },
-  Sankhuwasabha: { nameNe: 'संखुवासभा (खाँदबारी/तुमलिङटार)', nameEn: 'Sankhuwasabha', minOffset: -8, desc: 'पूर्वी नेपाल (सूर्योदय ८ मिनेट अघि)' },
-  Pokhara: { nameNe: 'पोखरा (कास्की)', nameEn: 'Pokhara', minOffset: 6, desc: 'गण्डकी प्रदेश' },
-  Biratnagar: { nameNe: 'विराटनगर (मोरङ)', nameEn: 'Biratnagar', minOffset: -7, desc: 'कोशी प्रदेश' },
-  Chitwan: { nameNe: 'चितवन (भरतपुर)', nameEn: 'Chitwan', minOffset: 3, desc: 'बागमती प्रदेश' },
-  Janakpur: { nameNe: 'जनकपुर (धनुषा)', nameEn: 'Janakpur', minOffset: -4, desc: 'मधेस प्रदेश' },
-  Butwal: { nameNe: 'बुटवल (रूपन्देही)', nameEn: 'Butwal', minOffset: 8, desc: 'लुम्बिनी प्रदेश' },
-  Surkhet: { nameNe: 'सुर्खेत (वीरेन्द्रनगर)', nameEn: 'Surkhet', minOffset: 16, desc: 'कर्णाली प्रदेश' },
-  Dhangadhi: { nameNe: 'धनगढी (कैलाली)', nameEn: 'Dhangadhi', minOffset: 20, desc: 'सुदूरपश्चिम प्रदेश' }
+export interface LocationConfig {
+  key: string;
+  nameNe: string;
+  nameEn: string;
+  districtNe: string;
+  districtEn: string;
+  provinceNe: string;
+  provinceEn: string;
+  countryNe: string;
+  countryEn: string;
+  tz: number;
+  isInternational: boolean;
+  category: 'nepal' | 'india' | 'gulf' | 'world';
+  minOffset: number;
+  lat: number;
+  lon: number;
+  desc: string;
+}
+
+export function formatUtcOffsetLabel(tzHours: number): string {
+  const sign = tzHours >= 0 ? '+' : '-';
+  const absMins = Math.round(Math.abs(tzHours) * 60);
+  const hh = String(Math.floor(absMins / 60)).padStart(2, '0');
+  const mm = String(absMins % 60).padStart(2, '0');
+  return `UTC${sign}${hh}:${mm}`;
+}
+
+export function formatTimeDiffFromNst(localTzHours: number): {
+  diffMinutes: number;
+  labelNe: string;
+  labelEn: string;
+} {
+  const diffMinutes = Math.round((localTzHours - NEPAL_STD_TZ_HOURS) * 60);
+  if (diffMinutes === 0) {
+    return {
+      diffMinutes: 0,
+      labelNe: 'नेपाल मानक समय (NST +०५:४५) सँग पूर्ण समक्रमित',
+      labelEn: 'Aligned directly with Nepal Standard Time (NST UTC+05:45)',
+    };
+  }
+  const absM = Math.abs(diffMinutes);
+  const hrs = Math.floor(absM / 60);
+  const mins = absM % 60;
+  const isAhead = diffMinutes > 0;
+
+  const partsNe: string[] = [];
+  if (hrs > 0) partsNe.push(`${toDevanagariDigits(hrs)} घण्टा`);
+  if (mins > 0) partsNe.push(`${toDevanagariDigits(mins)} मिनेट`);
+  const spanNe = partsNe.join(' ');
+
+  const partsEn: string[] = [];
+  if (hrs > 0) partsEn.push(`${hrs} hr${hrs > 1 ? 's' : ''}`);
+  if (mins > 0) partsEn.push(`${mins} min${mins > 1 ? 's' : ''}`);
+  const spanEn = partsEn.join(' ');
+
+  return {
+    diffMinutes,
+    labelNe: isAhead
+      ? `नेपाल समय भन्दा ${spanNe} छिटो (+${toDevanagariDigits(String(hrs).padStart(2, '0'))}:${toDevanagariDigits(String(mins).padStart(2, '0'))})`
+      : `नेपाल समय भन्दा ${spanNe} ढिलो (-${toDevanagariDigits(String(hrs).padStart(2, '0'))}:${toDevanagariDigits(String(mins).padStart(2, '0'))})`,
+    labelEn: isAhead ? `${spanEn} ahead of Nepal (NST)` : `${spanEn} behind Nepal (NST)`,
+  };
+}
+
+function parseClockTimeToMinutes(timeStr: string): number | null {
+  const devMap: Record<string, string> = {
+    '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+    '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
+  };
+  const ascii = String(timeStr || '').replace(/[०-९]/g, (c) => devMap[c] || c);
+  const match = ascii.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM|पूर्वाह्न|अपराह्न|रात्रि|बिहानी))?/i);
+  if (!match) return null;
+  let h = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const mer = (match[3] || '').toUpperCase();
+  if ((mer === 'PM' || mer === 'अपराह्न' || mer === 'रात्रि') && h < 12) h += 12;
+  if ((mer === 'AM' || mer === 'पूर्वाह्न' || mer === 'बिहानी') && h === 12) h = 0;
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function formatMinutesClock(totalMins: number, devanagari: boolean): string {
+  const adjusted = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+  const h = Math.floor(adjusted / 60);
+  const m = adjusted % 60;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const displayH = h % 12 || 12;
+  const hh = String(displayH).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  return devanagari ? `${toDevanagariDigits(hh)}:${toDevanagariDigits(mm)} ${period}` : `${hh}:${mm} ${period}`;
+}
+
+export function convertTimeBetweenZones(
+  timeStrOrMinutes: string | number,
+  fromTzHours: number,
+  toTzHours: number,
+  baseDate: Date = new Date()
+): NstTimeConversion {
+  const isoBase = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+  const mins = typeof timeStrOrMinutes === 'number'
+    ? timeStrOrMinutes
+    : parseClockTimeToMinutes(timeStrOrMinutes);
+
+  if (mins === null || Number.isNaN(mins)) {
+    const raw = String(timeStrOrMinutes || '');
+    return {
+      formattedNe: raw,
+      formattedEn: raw,
+      dayShift: 0,
+      dayShiftNe: '',
+      dayShiftEn: '',
+      targetDateIso: isoBase,
+    };
+  }
+
+  const deltaMins = Math.round((toTzHours - fromTzHours) * 60);
+  const rawTotal = Math.round(mins + deltaMins);
+  const dayShiftRaw = Math.floor(rawTotal / 1440);
+  const dayShift: -1 | 0 | 1 = dayShiftRaw < 0 ? -1 : dayShiftRaw > 0 ? 1 : 0;
+
+  const shiftedDate = new Date(baseDate);
+  shiftedDate.setDate(shiftedDate.getDate() + dayShiftRaw);
+  const targetDateIso = `${shiftedDate.getFullYear()}-${String(shiftedDate.getMonth() + 1).padStart(2, '0')}-${String(shiftedDate.getDate()).padStart(2, '0')}`;
+
+  const dayShiftNe = dayShift === -1 ? ' (अघिल्लो दिन)' : dayShift === 1 ? ' (अर्को दिन)' : '';
+  const dayShiftEn = dayShift === -1 ? ' (Prev Day)' : dayShift === 1 ? ' (Next Day)' : '';
+
+  return {
+    formattedNe: `${formatMinutesClock(rawTotal, true)}${dayShiftNe}`,
+    formattedEn: `${formatMinutesClock(rawTotal, false)}${dayShiftEn}`,
+    dayShift,
+    dayShiftNe,
+    dayShiftEn,
+    targetDateIso,
+  };
+}
+
+export function convertTimeRangeBetweenZones(
+  rangeStr: string,
+  fromTzHours: number,
+  toTzHours: number,
+  baseDate: Date = new Date()
+): string {
+  const cleaned = String(rangeStr || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+  const parts = cleaned.split(/\s*-\s*/);
+  if (parts.length !== 2) {
+    return convertTimeBetweenZones(cleaned, fromTzHours, toTzHours, baseDate).formattedNe;
+  }
+  const start = convertTimeBetweenZones(parts[0], fromTzHours, toTzHours, baseDate);
+  const end = convertTimeBetweenZones(parts[1], fromTzHours, toTzHours, baseDate);
+  if (start.dayShift !== 0 && start.dayShift === end.dayShift) {
+    const startNoTag = start.formattedNe.replace(start.dayShiftNe, '');
+    return `${startNoTag} - ${end.formattedNe}`;
+  }
+  return `${start.formattedNe} - ${end.formattedNe}`;
+}
+
+function buildDistrictLocationConfig(d: CityPreset): LocationConfig {
+  const key = d.districtEn || d.nameEn;
+  const minOffset = Math.round((85.3240 - d.lon) * 4);
+  const provinceNe = d.provinceNe || 'नेपाल';
+  let desc = provinceNe;
+  if (key === 'Kathmandu') {
+    desc = 'नेपाल केन्द्रीय मानक समय';
+  } else if (minOffset < 0) {
+    desc = `${provinceNe} (सूर्योदय ${toDevanagariDigits(Math.abs(minOffset))} मिनेट अघि)`;
+  } else if (minOffset > 0) {
+    desc = `${provinceNe} (सूर्योदय ${toDevanagariDigits(minOffset)} मिनेट पछि)`;
+  }
+
+  return {
+    key,
+    nameNe: d.nameNe,
+    nameEn: d.nameEn,
+    districtNe: d.districtNe || d.nameNe,
+    districtEn: d.districtEn || d.nameEn,
+    provinceNe,
+    provinceEn: d.provinceEn || 'Nepal',
+    countryNe: d.countryNe || 'नेपाल',
+    countryEn: d.countryEn || 'Nepal',
+    tz: d.tz,
+    isInternational: false,
+    category: 'nepal',
+    minOffset,
+    lat: d.lat,
+    lon: d.lon,
+    desc,
+  };
+}
+
+function buildInternationalLocationConfig(d: CityPreset): LocationConfig {
+  const tzLabel = formatUtcOffsetLabel(d.tz);
+  const diff = formatTimeDiffFromNst(d.tz);
+  const cat: LocationConfig['category'] =
+    d.category === 'india' ? 'india' : d.category === 'gulf' ? 'gulf' : 'world';
+  return {
+    key: d.nameEn,
+    nameNe: d.nameNe,
+    nameEn: d.nameEn,
+    districtNe: d.countryNe,
+    districtEn: d.countryEn,
+    provinceNe: d.countryNe,
+    provinceEn: d.countryEn,
+    countryNe: d.countryNe,
+    countryEn: d.countryEn,
+    tz: d.tz,
+    isInternational: true,
+    category: cat,
+    minOffset: Math.round((NEPAL_STD_TZ_HOURS - d.tz) * 60),
+    lat: d.lat,
+    lon: d.lon,
+    desc: `${tzLabel} • ${diff.labelNe}`,
+  };
+}
+
+// All 77 Districts of Nepal for Panchanga calculation
+export const PANCHANG_77_DISTRICTS: LocationConfig[] = NEPAL_77_DISTRICTS.map(buildDistrictLocationConfig);
+
+// International Cities & Countries (India, Gulf, Europe, North America, East Asia, Australia)
+export const PANCHANG_INTERNATIONAL_LOCATIONS: LocationConfig[] = WORLD_COUNTRIES.map(buildInternationalLocationConfig);
+
+export const PANCHANG_INTERNATIONAL_GROUPS: {
+  groupKey: string;
+  groupNe: string;
+  groupEn: string;
+  locations: LocationConfig[];
+}[] = [
+  {
+    groupKey: 'gulf',
+    groupNe: 'खाडी तथा मध्यपूर्व (Gulf & Middle East)',
+    groupEn: 'Gulf & Middle East',
+    locations: PANCHANG_INTERNATIONAL_LOCATIONS.filter((l) => l.category === 'gulf'),
+  },
+  {
+    groupKey: 'india',
+    groupNe: 'भारतका प्रमुख शहरहरू (India)',
+    groupEn: 'India',
+    locations: PANCHANG_INTERNATIONAL_LOCATIONS.filter((l) => l.category === 'india'),
+  },
+  {
+    groupKey: 'world',
+    groupNe: 'विदेश / अन्तर्राष्ट्रिय शहरहरू (USA, UK, Europe, Australia, Asia)',
+    groupEn: 'International (USA, UK, Europe, Australia, Asia)',
+    locations: PANCHANG_INTERNATIONAL_LOCATIONS.filter((l) => l.category === 'world'),
+  },
+];
+
+export const PANCHANG_ALL_LOCATIONS: LocationConfig[] = [
+  ...PANCHANG_77_DISTRICTS,
+  ...PANCHANG_INTERNATIONAL_LOCATIONS,
+];
+
+export const PANCHANG_PROVINCE_GROUPS: {
+  provinceNe: string;
+  provinceEn: string;
+  districts: LocationConfig[];
+}[] = Array.from(
+  PANCHANG_77_DISTRICTS.reduce((map, dist) => {
+    const existing = map.get(dist.provinceNe);
+    if (existing) {
+      existing.districts.push(dist);
+    } else {
+      map.set(dist.provinceNe, {
+        provinceNe: dist.provinceNe,
+        provinceEn: dist.provinceEn,
+        districts: [dist],
+      });
+    }
+    return map;
+  }, new Map<string, { provinceNe: string; provinceEn: string; districts: LocationConfig[] }>()).values()
+);
+
+const DISTRICT_CONFIG_BY_KEY: { [key: string]: LocationConfig } = PANCHANG_77_DISTRICTS.reduce(
+  (acc, item) => {
+    acc[item.key] = item;
+    return acc;
+  },
+  {} as { [key: string]: LocationConfig }
+);
+
+const INTL_CONFIG_BY_KEY: { [key: string]: LocationConfig } = PANCHANG_INTERNATIONAL_LOCATIONS.reduce(
+  (acc, item) => {
+    acc[item.key] = item;
+    return acc;
+  },
+  {} as { [key: string]: LocationConfig }
+);
+
+// Location configurations: All 77 districts + International + backwards-compatible city keys
+export const LOCATION_CONFIGS: { [key: string]: LocationConfig } = {
+  ...DISTRICT_CONFIG_BY_KEY,
+  ...INTL_CONFIG_BY_KEY,
+  Pokhara: { ...DISTRICT_CONFIG_BY_KEY.Kaski, key: 'Pokhara', nameNe: 'पोखरा (कास्की)', nameEn: 'Pokhara (Kaski)' },
+  Biratnagar: { ...DISTRICT_CONFIG_BY_KEY.Morang, key: 'Biratnagar', nameNe: 'विराटनगर (मोरङ)', nameEn: 'Biratnagar (Morang)' },
+  Janakpur: { ...DISTRICT_CONFIG_BY_KEY.Dhanusha, key: 'Janakpur', nameNe: 'जनकपुर (धनुषा)', nameEn: 'Janakpur (Dhanusha)' },
+  Butwal: { ...DISTRICT_CONFIG_BY_KEY.Rupandehi, key: 'Butwal', nameNe: 'बुटवल (रूपन्देही)', nameEn: 'Butwal (Rupandehi)' },
+  Dhangadhi: { ...DISTRICT_CONFIG_BY_KEY.Kailali, key: 'Dhangadhi', nameNe: 'धनगढी (कैलाली)', nameEn: 'Dhangadhi (Kailali)' },
 };
 
-// Astronomical Panchanga Calculation
-export function getAstronomicalPanchang(targetDate: Date, locationName: string = 'Kathmandu'): PanchangDetail {
-  const locConfig = LOCATION_CONFIGS[locationName] || LOCATION_CONFIGS.Kathmandu;
-  
-  const date = new Date(targetDate);
-  date.setHours(12, 0, 0, 0); // Midday calculation
-  
-  const dayIndex = date.getDay(); // 0 = Sun, 6 = Sat
+export function resolvePanchangLocation(
+  locationName: string = 'Kathmandu',
+  customTzOffsetHours?: number
+): LocationConfig {
+  const applyTzOverride = (loc: LocationConfig): LocationConfig => {
+    if (
+      typeof customTzOffsetHours === 'number' &&
+      !Number.isNaN(customTzOffsetHours) &&
+      customTzOffsetHours >= -12 &&
+      customTzOffsetHours <= 14 &&
+      Math.abs(customTzOffsetHours - loc.tz) > 0.001
+    ) {
+      const tzLabel = formatUtcOffsetLabel(customTzOffsetHours);
+      const diff = formatTimeDiffFromNst(customTzOffsetHours);
+      return {
+        ...loc,
+        tz: customTzOffsetHours,
+        isInternational: Math.abs(customTzOffsetHours - NEPAL_STD_TZ_HOURS) > 0.01 || loc.isInternational,
+        desc: `${tzLabel} • ${diff.labelNe}`,
+      };
+    }
+    return loc;
+  };
+
+  const trimmed = (locationName || '').trim();
+  if (trimmed && LOCATION_CONFIGS[trimmed]) {
+    return applyTzOverride(LOCATION_CONFIGS[trimmed]);
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower) {
+    const aliasMatch = Object.values(LOCATION_CONFIGS).find(
+      (loc) =>
+        loc.key.toLowerCase() === lower ||
+        loc.districtEn.toLowerCase() === lower ||
+        loc.districtNe === trimmed ||
+        loc.nameEn.toLowerCase() === lower ||
+        loc.nameNe === trimmed
+    );
+    if (aliasMatch) return applyTzOverride(aliasMatch);
+
+    const partialMatch = PANCHANG_ALL_LOCATIONS.find(
+      (loc) =>
+        loc.districtEn.toLowerCase().includes(lower) ||
+        loc.nameEn.toLowerCase().includes(lower) ||
+        loc.countryEn.toLowerCase().includes(lower) ||
+        loc.districtNe.includes(trimmed) ||
+        loc.nameNe.includes(trimmed) ||
+        loc.countryNe.includes(trimmed)
+    );
+    if (partialMatch) return applyTzOverride(partialMatch);
+  }
+
+  return applyTzOverride(LOCATION_CONFIGS.Kathmandu);
+}
+
+const IANA_CITY_HINTS: Array<{ pattern: RegExp; query: string }> = [
+  { pattern: /Asia\/Kathmandu|Asia\/Katmandu/i, query: 'Kathmandu' },
+  { pattern: /Asia\/Kolkata|Asia\/Calcutta/i, query: 'New Delhi' },
+  { pattern: /Asia\/Dubai/i, query: 'Dubai' },
+  { pattern: /Asia\/Qatar/i, query: 'Doha' },
+  { pattern: /Asia\/Riyadh/i, query: 'Riyadh' },
+  { pattern: /Asia\/Kuwait/i, query: 'Kuwait' },
+  { pattern: /Asia\/Bahrain/i, query: 'Manama' },
+  { pattern: /Asia\/Muscat/i, query: 'Muscat' },
+  { pattern: /Asia\/Tokyo/i, query: 'Tokyo' },
+  { pattern: /Asia\/Seoul/i, query: 'Seoul' },
+  { pattern: /Asia\/Singapore/i, query: 'Singapore' },
+  { pattern: /Asia\/Kuala_Lumpur/i, query: 'Kuala Lumpur' },
+  { pattern: /Asia\/Bangkok/i, query: 'Bangkok' },
+  { pattern: /Asia\/Hong_Kong/i, query: 'Hong Kong' },
+  { pattern: /Australia\/Sydney/i, query: 'Sydney' },
+  { pattern: /Australia\/Melbourne/i, query: 'Melbourne' },
+  { pattern: /Australia\/Brisbane/i, query: 'Brisbane' },
+  { pattern: /Australia\/Perth/i, query: 'Perth' },
+  { pattern: /Australia\/Adelaide/i, query: 'Adelaide' },
+  { pattern: /Pacific\/Auckland/i, query: 'Auckland' },
+  { pattern: /Europe\/London/i, query: 'London' },
+  { pattern: /Europe\/Paris/i, query: 'Paris' },
+  { pattern: /Europe\/Berlin/i, query: 'Berlin' },
+  { pattern: /America\/New_York/i, query: 'New York' },
+  { pattern: /America\/Chicago/i, query: 'Chicago' },
+  { pattern: /America\/Denver/i, query: 'Denver' },
+  { pattern: /America\/Los_Angeles/i, query: 'Los Angeles' },
+  { pattern: /America\/Toronto/i, query: 'Toronto' },
+  { pattern: /America\/Vancouver/i, query: 'Vancouver' },
+];
+
+export function detectBrowserTimezoneSync(referenceDate: Date = new Date()): {
+  locationKey: string;
+  tzHours: number;
+  ianaTimeZone: string;
+  matchedLocation: LocationConfig;
+} {
+  let tzHours = NEPAL_STD_TZ_HOURS;
+  let ianaTimeZone = 'Asia/Kathmandu';
+
+  try {
+    tzHours = -(referenceDate.getTimezoneOffset() / 60);
+    const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (resolved) ianaTimeZone = resolved;
+  } catch {
+    tzHours = NEPAL_STD_TZ_HOURS;
+  }
+
+  for (const hint of IANA_CITY_HINTS) {
+    if (hint.pattern.test(ianaTimeZone)) {
+      const matched = resolvePanchangLocation(hint.query, tzHours);
+      return {
+        locationKey: matched.key,
+        tzHours,
+        ianaTimeZone,
+        matchedLocation: matched,
+      };
+    }
+  }
+
+  // Fallback: pick location with closest UTC offset
+  if (Math.abs(tzHours - NEPAL_STD_TZ_HOURS) < 0.05) {
+    const ktm = resolvePanchangLocation('Kathmandu', tzHours);
+    return { locationKey: ktm.key, tzHours, ianaTimeZone, matchedLocation: ktm };
+  }
+
+  let bestLoc = PANCHANG_INTERNATIONAL_LOCATIONS[0];
+  let bestDiff = Infinity;
+  for (const loc of PANCHANG_ALL_LOCATIONS) {
+    const diff = Math.abs(loc.tz - tzHours);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestLoc = loc;
+    }
+  }
+  const matched = resolvePanchangLocation(bestLoc.key, tzHours);
+  return {
+    locationKey: matched.key,
+    tzHours,
+    ianaTimeZone,
+    matchedLocation: matched,
+  };
+}
+
+// Astronomical Panchanga Calculation powered by kundaliEngine (astronomy-engine)
+export function getAstronomicalPanchang(
+  targetDate: Date,
+  locationName: string = 'Kathmandu',
+  customTzOffsetHours?: number,
+  exactMoment: boolean = false
+): PanchangDetail {
+  const locConfig = resolvePanchangLocation(locationName, customTzOffsetHours);
+  const effectiveTz = locConfig.tz;
+
+  const rawDate = new Date(targetDate);
+  const wallDate = exactMoment
+    ? new Date(rawDate.getTime() + effectiveTz * 3600 * 1000)
+    : rawDate;
+
+  if (!exactMoment) {
+    wallDate.setHours(12, 0, 0, 0);
+  }
+
+  const yyyy = exactMoment ? wallDate.getUTCFullYear() : wallDate.getFullYear();
+  const mmNum = (exactMoment ? wallDate.getUTCMonth() : wallDate.getMonth()) + 1;
+  const ddNum = exactMoment ? wallDate.getUTCDate() : wallDate.getDate();
+  const mm = String(mmNum).padStart(2, '0');
+  const dd = String(ddNum).padStart(2, '0');
+  const adDateIso = `${yyyy}-${mm}-${dd}`;
+  const birthTimeStr = exactMoment
+    ? `${String(wallDate.getUTCHours()).padStart(2, '0')}:${String(wallDate.getUTCMinutes()).padStart(2, '0')}`
+    : '06:30';
+
+  const dayIndex = exactMoment ? wallDate.getUTCDay() : wallDate.getDay(); // 0 = Sun, 6 = Sat
   const dayNameNe = DAYS_NE[dayIndex];
   const dayNameEn = DAYS_EN[dayIndex];
-  
-  const bs = convertADtoBS(date);
-  const samvatsara = getSamvatsaraName(bs.year);
-  
-  // Julian Day
-  const timeMs = date.getTime();
-  const jd = timeMs / 86400000 + 2440587.5;
-  const d = jd - 2451545.0;
-  
-  // Tropical Sun & Moon Longitudes
-  const sunLong = (280.460 + 0.9856474 * d) % 360;
-  const moonLong = (218.316 + 13.176396 * d) % 360;
-  
-  // Lahiri Ayanamsha (approx 24.1 degrees)
-  const ayanamsha = 24.1 + (d / 36525) * 0.013;
-  const siderealSun = (sunLong - ayanamsha + 360) % 360;
-  const siderealMoon = (moonLong - ayanamsha + 360) % 360;
-  
-  // Elongation for Tithi
-  const elongation = (moonLong - sunLong + 360) % 360;
-  const tithiIndex = Math.floor(elongation / 12); // 0 to 29
-  
-  const tithiNames = [
-    'प्रतिपदा (Pratipada)', 'द्वितीया (Dwitiya)', 'तृतीया (Tritiya)', 'चतुर्थी (Chaturthi)',
-    'पञ्चमी (Panchami)', 'षष्ठी (Shashthi)', 'सप्तमी (Saptami)', 'अष्टमी (Ashtami)',
-    'नवमी (Navami)', 'दशमी (Dashami)', 'एकादशी (Ekadashi)', 'द्वादशी (Dwadashi)',
-    'त्रयोदशी (Trayodashi)', 'चतुर्दशी (Chaturdashi)', 'पूर्णिमा (Purnima)',
-    'प्रतिपदा (Pratipada)', 'द्वितीया (Dwitiya)', 'तृतीया (Tritiya)', 'चतुर्थी (Chaturthi)',
-    'पञ्चमी (Panchami)', 'षष्ठी (Shashthi)', 'सप्तमी (Saptami)', 'अष्टमी (Ashtami)',
-    'नवमी (Navami)', 'दशमी (Dashami)', 'एकादशी (Ekadashi)', 'द्वादशी (Dwadashi)',
-    'त्रयोदशी (Trayodashi)', 'चतुर्दशी (Chaturdashi)', 'औंसी (Amavasya)'
+
+  const bsRaw = convertADToBS(yyyy, mmNum, ddNum);
+  const bsMonthName = NEPALI_MONTHS_NE[(bsRaw.month || 1) - 1] || BS_MONTHS_NE[(bsRaw.month || 1) - 1] || 'बैशाख';
+  const bs = {
+    year: bsRaw.year,
+    month: bsRaw.month,
+    day: bsRaw.day,
+    monthName: bsMonthName,
+    formatted: `${toDevanagariDigits(bsRaw.year)} ${bsMonthName} ${toDevanagariDigits(bsRaw.day)} गते`,
+  };
+  const date = new Date(yyyy, mmNum - 1, ddNum, 12, 0, 0);
+
+  // Full astronomical Panchanga & Planetary positions (either live exactMoment OR 06:30 sunrise morning)
+  const kundali = calculateFullKundali({
+    name: 'दैनिक पञ्चाङ्ग',
+    gender: 'other',
+    birthDate: adDateIso,
+    birthTime: birthTimeStr,
+    birthPlace: locConfig.nameNe,
+    latitude: locConfig.lat,
+    longitude: locConfig.lon,
+    timezone: effectiveTz,
+    houseSystem: 'whole_sign',
+    nodeType: 'true',
+  });
+
+  const kp = kundali.panchanga;
+  const samvatsara = kp.samvatsaraNe
+    ? `${kp.samvatsaraNe} (${getSamvatsaraAtBirth(kp.vikramYear || bs.year).en})`
+    : getSamvatsaraName(bs.year);
+  const varaNe = kp.varaNe || dayNameNe;
+
+  // Map 9 Grahas (Sun, Moon, Guru, Mars, Mercury, Venus, Saturn, Rahu, Ketu)
+  const planetOrder: { id: string; symbol: string; isHighlight?: boolean }[] = [
+    { id: 'sun', symbol: '☀️', isHighlight: true },
+    { id: 'moon', symbol: '🌕', isHighlight: true },
+    { id: 'jupiter', symbol: '🪐', isHighlight: true },
+    { id: 'mars', symbol: '🔴' },
+    { id: 'mercury', symbol: '🟢' },
+    { id: 'venus', symbol: '⚪' },
+    { id: 'saturn', symbol: '⚫' },
+    { id: 'rahu', symbol: '☊' },
+    { id: 'ketu', symbol: '☋' },
   ];
-  
-  const paksha = tithiIndex < 15 ? 'शुक्ल पक्ष (Shukla Paksha)' : 'कृष्ण पक्ष (Krishna Paksha)';
-  const tithiName = tithiNames[tithiIndex];
-  
-  // Tithi end time estimate
-  const tithiProgress = (elongation % 12) / 12;
-  const hoursLeftTithi = (1 - tithiProgress) * 24;
-  const tithiEndHour = (12 + hoursLeftTithi) % 24;
-  const tithiEndMin = Math.floor((tithiEndHour % 1) * 60);
-  const formattedTithiEnd = `${toDevanagariDigits(Math.floor(tithiEndHour % 12 || 12))}:${toDevanagariDigits(tithiEndMin < 10 ? '0' + tithiEndMin : tithiEndMin)} ${tithiEndHour >= 12 ? 'PM' : 'AM'}`;
-  
-  // Nakshatra (27) & Pada (1-4)
-  const normMoon = ((siderealMoon % 360) + 360) % 360;
-  const totalMoonMinutes = normMoon * 60;
-  const totalPadaIndex = Math.floor((totalMoonMinutes + 1e-8) / 200) % 108;
-  const nakshatraIndex = Math.floor(totalPadaIndex / 4);
-  const nakshatraPad = (totalPadaIndex % 4) + 1;
-  const nakshatraNames = [
-    'अश्विनी (Ashwini)', 'भरणी (Bharani)', 'कृत्तिका (Krittika)', 'रोहिणी (Rohini)',
-    'मृगशिरा (Mrigashira)', 'आर्द्रा (Ardra)', 'पुनर्वसु (Punarvasu)', 'पुष्य (Pushya)',
-    'अश्लेषा (Ashlesha)', 'मघा (Magha)', 'पूर्वाफाल्गुनी (Purva Phalguni)', 'उत्तराफाल्गुनी (Uttara Phalguni)',
-    'हस्त (Hasta)', 'चित्रा (Chitra)', 'स्वाती (Swati)', 'विशाखा (Vishakha)',
-    'अनुराधा (Anuradha)', 'ज्येष्ठा (Jyeshtha)', 'मूल (Mula)', 'पूर्वाषाढा (Purva Ashadha)',
-    'उत्तराषाढा (Uttara Ashadha)', 'श्रवण (Shravana)', 'धनिष्ठा (Dhanishta)', 'शतभिषा (Shatabhisha)',
-    'पूर्वाभाद्रपदा (Purva Bhadrapada)', 'उत्तराभाद्रपदा (Uttara Bhadrapada)', 'रेवती (Revati)'
-  ];
-  const nakshatraName = nakshatraNames[nakshatraIndex];
-  
-  // Yoga (27)
-  const yogaDegree = (siderealSun + siderealMoon) % 360;
-  const yogaIndex = Math.floor(yogaDegree / (360 / 27));
-  const yogaNames = [
-    'विष्कुम्भ (Vishkambha)', 'प्रीति (Priti)', 'आयुष्मान् (Ayushman)', 'सौभाग्य (Saubhagya)',
-    'शोभन (Shobhana)', 'अतिगण्ड (Atiganda)', 'सुकर्मा (Sukarma)', 'धृति (Dhriti)',
-    'शूल (Shool)', 'गण्ड (Ganda)', 'वृद्धि (Vriddhi)', 'ध्रुव (Dhruva)',
-    'व्याघात (Vyaghata)', 'हर्षण (Harshana)', 'वज्र (Vajra)', 'सिद्धि (Siddhi)',
-    'व्यतीपात (Vyatipata)', 'वरीयान् (Variyan)', 'परिघ (Parigha)', 'शिव (Shiva)',
-    'सिद्ध (Siddha)', 'साध्य (Sadhya)', 'शुभ (Shubha)', 'शुक्ल (Shukla)',
-    'ब्रह्म (Brahma)', 'ऐन्द्र (Aindra)', 'वैधृति (Vaidhriti)'
-  ];
-  const yogaName = yogaNames[yogaIndex];
-  
-  // Karana (11)
-  const karanaIndex = Math.floor(elongation / 6) % 60;
-  let karanaName = 'कौलव (Kaulava)';
-  const movableKaranas = ['बव (Bava)', 'बालव (Balava)', 'कौलव (Kaulava)', 'तैतिल (Taitila)', 'गर (Gara)', 'वणिज (Vanija)', 'विष्टि/भद्रा (Vishti)'];
-  if (karanaIndex === 0) karanaName = 'किंस्तुघ्न (Kinstughna)';
-  else if (karanaIndex === 57) karanaName = 'शकुनि (Shakuni)';
-  else if (karanaIndex === 58) karanaName = 'चतुष्पाद (Chatushpada)';
-  else if (karanaIndex === 59) karanaName = 'नाग (Naga)';
-  else {
-    karanaName = movableKaranas[(karanaIndex - 1) % 7];
-  }
-  
-  // Rashis
-  const rashis = ['मेष (Aries)', 'वृष (Taurus)', 'मिथुन (Gemini)', 'कर्कट (Cancer)', 'सिंह (Leo)', 'कन्या (Virgo)', 'तुला (Libra)', 'वृश्चिक (Scorpio)', 'धनु (Sagittarius)', 'मकर (Capricorn)', 'कुम्भ (Aquarius)', 'मीन (Pisces)'];
-  const sunSign = rashis[Math.floor(siderealSun / 30)];
-  const moonSign = rashis[Math.floor(siderealMoon / 30)];
-  
-  // Sunrise / Sunset calculation adjusted by location offset
-  const month = date.getMonth(); // 0 = Jan
-  const baseSunriseMin = 330 + Math.floor(Math.sin((month / 12) * Math.PI * 2) * 30);
-  const baseSunsetMin = 1125 - Math.floor(Math.sin((month / 12) * Math.PI * 2) * 30);
-  
-  // Location offset applied
-  const sunriseMin = baseSunriseMin + locConfig.minOffset;
-  const sunsetMin = baseSunsetMin + locConfig.minOffset;
-  
+
+  const planetaryTransits: PlanetaryTransitItem[] = planetOrder
+    .map((spec) => {
+      const pos = kundali.planetPositions.find((p) => p.id === spec.id);
+      if (!pos) return null;
+      const rInfo = RASHI_NAMES[pos.rashiIndex] || RASHI_NAMES[0];
+      return {
+        id: pos.id,
+        nameNe: pos.nameNe,
+        nameEn: pos.nameEn,
+        symbol: spec.symbol,
+        rashiNe: pos.rashiNe,
+        rashiEn: rInfo.en,
+        rashiIndex: pos.rashiIndex,
+        degreeStr: pos.degreeStr,
+        nakshatraNe: pos.nakshatraNe,
+        nakshatraPad: pos.pad || 1,
+        isRetrograde: Boolean(pos.isRetrograde),
+        isHighlight: spec.isHighlight,
+      } as PlanetaryTransitItem;
+    })
+    .filter(Boolean) as PlanetaryTransitItem[];
+
+  const getSignLabel = (planetId: string): string => {
+    const tr = planetaryTransits.find((t) => t.id === planetId);
+    if (!tr) return 'मेष (Aries)';
+    return `${tr.rashiNe} (${tr.rashiEn})${tr.isRetrograde ? ' · वक्री' : ''}`;
+  };
+
+  const sunSign = getSignLabel('sun');
+  const moonSign = getSignLabel('moon');
+  const guruSign = getSignLabel('jupiter');
+  const mangalSign = getSignLabel('mars');
+  const budhaSign = getSignLabel('mercury');
+  const shukraSign = getSignLabel('venus');
+  const shaniSign = getSignLabel('saturn');
+  const rahuSign = getSignLabel('rahu');
+  const ketuSign = getSignLabel('ketu');
+
+  const paksha = kp.pakshaNe
+    ? `${kp.pakshaNe} (${kp.pakshaNe.includes('कृष्ण') ? 'Krishna Paksha' : 'Shukla Paksha'})`
+    : 'शुक्ल पक्ष (Shukla Paksha)';
+
+  const tithiIndex = Math.max(0, (kp.tithiIndex || 1) - 1);
+  const tithiName = kp.tithiNe || 'प्रतिपदा';
+  const activeEndsToday =
+    typeof kp.activeTithiEndsToday === 'boolean' ? kp.activeTithiEndsToday : undefined;
+  const rawActiveEnd = kp.activeTithiTransitionTime || kp.tithiTransitionTime || 'राति/पर';
+  const formattedTithiEnd = exactMoment
+    ? activeEndsToday
+      ? rawActiveEnd
+      : rawActiveEnd !== '—' && rawActiveEnd !== 'राति/पर'
+        ? `भोलि ${rawActiveEnd}`
+        : 'राति/पर'
+    : kp.tithiTransitionTime || 'राति/पर';
+  const nakshatraName = kp.nakshatraNe || 'अश्विनी';
+  const nakshatraPad = kp.nakshatraPad || 1;
+  const formattedNakEnd = kp.nakshatraTransitionTime || 'राति/पर';
+  const yogaName = kp.yogaNe || 'विष्कुम्भ';
+  const karanaName = kp.karanaNe || 'बव';
+
+  // Sunrise & Sunset from kundaliEngine (exact Astronomy SearchRiseSet)
+  const sunriseStr = kp.sunrise || '०६:०० AM';
+  const sunsetStr = kp.sunset || '०६:१५ PM';
+
+  // Compute approximate sunrise minutes for muhurat windows
+  const parseDevTimeToMin = (str: string, fallback: number): number => {
+    const devMap: Record<string, string> = {
+      '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+      '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
+    };
+    const ascii = str.replace(/[०-९]/g, (c) => devMap[c] || c);
+    const m = ascii.match(/(\d{1,2}):(\d{2})/);
+    if (!m) return fallback;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    if (ascii.includes('PM') && h < 12) h += 12;
+    if (ascii.includes('AM') && h === 12) h = 0;
+    return h * 60 + min;
+  };
+
+  const sunriseMin = parseDevTimeToMin(sunriseStr, 360);
+  const sunsetMin = parseDevTimeToMin(sunsetStr, 1095);
+
   const formatTime = (mins: number) => {
-    const adjusted = (mins + 1440) % 1440;
+    const adjusted = ((Math.round(mins) % 1440) + 1440) % 1440;
     const h = Math.floor(adjusted / 60);
     const m = adjusted % 60;
     const period = h >= 12 ? 'PM' : 'AM';
     const displayH = h % 12 || 12;
     return `${toDevanagariDigits(displayH)}:${toDevanagariDigits(m < 10 ? '0' + m : m)} ${period}`;
   };
-  
-  const sunriseStr = formatTime(sunriseMin);
-  const sunsetStr = formatTime(sunsetMin);
-  const moonriseStr = formatTime((sunriseMin + 1000) % 1440);
-  const moonsetStr = formatTime((sunriseMin + 280) % 1440);
-  
+
+  const moonriseStr = formatTime((sunriseMin + (tithiIndex * 48) + 60) % 1440);
+  const moonsetStr = formatTime((sunriseMin + (tithiIndex * 48) + 780) % 1440);
+
   // Rahu Kaal timing by weekday
   const rahuOctants = [8, 2, 7, 5, 6, 4, 3]; // Sun to Sat
   const octant = rahuOctants[dayIndex];
-  const dayLength = sunsetMin - sunriseMin;
+  const dayLength = Math.max(600, sunsetMin - sunriseMin);
   const octantLen = dayLength / 8;
   const rahuStartMins = Math.floor(sunriseMin + (octant - 1) * octantLen);
   const rahuEndMins = Math.floor(sunriseMin + octant * octantLen);
   const rahuKaalStr = `${formatTime(rahuStartMins)} - ${formatTime(rahuEndMins)} (अशुभ समय)`;
-  
+
   // Abhijit Muhurat
   const midday = sunriseMin + dayLength / 2;
   const abhijitStart = Math.floor(midday - 24);
@@ -324,9 +808,8 @@ export function getAstronomicalPanchang(targetDate: Date, locationName: string =
   const amritBela = `${formatTime(sunriseMin + 270)} - ${formatTime(sunriseMin + 360)}`;
   const labhaBela = `${formatTime(sunriseMin + 450)} - ${formatTime(sunriseMin + 540)}`;
 
-  // Shubha Sait determination for major ceremonies
   const isAuspiciousTithi = [1, 2, 4, 6, 9, 10, 12].includes(tithiIndex % 15);
-  const isAuspiciousDay = [0, 1, 3, 4, 5].includes(dayIndex); // Sun, Mon, Wed, Thu, Fri
+  const isAuspiciousDay = [0, 1, 3, 4, 5].includes(dayIndex);
 
   const vivahaSait = (isAuspiciousTithi && isAuspiciousDay)
     ? `आज लगन तथा विवाह समारोहका लागि शुभ साईत उत्तम छ। (अभिजित्: ${formatTime(abhijitStart)} - ${formatTime(abhijitEnd)})`
@@ -342,7 +825,6 @@ export function getAstronomicalPanchang(targetDate: Date, locationName: string =
 
   const pasniVyaparSait = `पास्नी (अन्नप्राशन), व्यापार शुभारम्भ, नयाँ गाडी खरिद तथा यात्राका लागि लाभ बेला (${labhaBela}) शुभ छ।`;
 
-  // Disha Shool
   const dishaShools = ['पश्चिम (West)', 'पूर्व (East)', 'उत्तर (North)', 'उत्तर (North)', 'दक्षिण (South)', 'पश्चिम (West)', 'पूर्व (East)'];
   const remedies = [
     'दलिया वा दही खाएर यात्रा सुरु गर्नुहोला।',
@@ -356,41 +838,94 @@ export function getAstronomicalPanchang(targetDate: Date, locationName: string =
   const dishaShool = dishaShools[dayIndex];
   const dishaShoolRemedy = remedies[dayIndex];
 
-  // Ayana & Ritu
-  const ayana = (siderealSun >= 270 || siderealSun < 90) ? 'उत्तरायण (Uttarayana)' : 'दक्षिणायन (Dakshinayana)';
-  const ritus = ['वसन्त (Spring)', 'ग्रीष्म (Summer)', 'वर्षा (Monsoon)', 'शरद (Autumn)', 'हेमन्त (Pre-Winter)', 'शिशिर (Winter)'];
-  const ritu = ritus[Math.floor(bs.month / 2) % 6];
+  const ayana = kp.ayanaNe
+    ? `${kp.ayanaNe} (${kp.ayanaNe === 'उत्तरायण' ? 'Uttarayana' : 'Dakshinayana'})`
+    : 'उत्तरायण (Uttarayana)';
+  const ritu = kp.rituNe || 'वसन्त';
 
-  // Dynamic Special Events / Vratas
   const specialEvents: string[] = [];
   if (tithiIndex === 10 || tithiIndex === 25) {
-    specialEvents.push('आज हरिबोधिनी / एकादशी व्रत महात्म्य - श्री हरि विष्णु उपासना');
+    specialEvents.push('आज एकादशी व्रत महात्म्य - श्री हरि विष्णु उपासना');
   } else if (tithiIndex === 14) {
     specialEvents.push('आज श्री सत्यनारायण व्रत तथा पूर्णिमा विशेष पूजा');
   } else if (tithiIndex === 29) {
-    specialEvents.push('आज दर्साैंसी / अमावास्या - पितृ तर्पण तथा दान पुण्य');
+    specialEvents.push('आज औंसी / अमावास्या - पितृ तर्पण तथा दान पुण्य');
   } else if (tithiIndex === 3 || tithiIndex === 18) {
     specialEvents.push('आज सङ्कष्टी श्री गणेश चतुर्थी व्रत');
   } else if (dayIndex === 1) {
-    specialEvents.push('आज सोमबारी व्रत - भगवान् शिवजीको विशेष जल अर्पण तथा बेलपत्र अर्पण');
+    specialEvents.push('आज सोमबारी व्रत - भगवान् शिवजीको विशेष जल तथा बेलपत्र अर्पण');
   } else if (dayIndex === 5) {
-    specialEvents.push('आज शुक्रबारी व्रत - श्री महालक्ष्मी तथा सन्तोषी माताको आराधना');
+    specialEvents.push('आज शुक्रबारी व्रत - श्री महालक्ष्मी आराधना');
   } else if (dayIndex === 2) {
-    specialEvents.push('आज भौमव्रत - श्री हनुमान जी र मंगल ग्रहको मन्त्र जप');
+    specialEvents.push('आज भौमव्रत - श्री हनुमान जी र मङ्गल ग्रह मन्त्र जप');
   } else if (dayIndex === 4) {
     specialEvents.push('आज गुरुवारी व्रत - श्री गुरु बृहस्पति र भगवान् विष्णु पूजन');
   } else {
     specialEvents.push(`${nakshatraName} नक्षत्र योग - नित्य शुभ कर्म र देव पूजनका लागि उत्तम`);
   }
 
-  specialEvents.push(`${nakshatraName} नक्षत्र - ${nakshatraPad} पद योग`);
+  specialEvents.push(`गुरु गोचर: ${guruSign} | सूर्य गोचर: ${sunSign}`);
   specialEvents.push(`${yogaName} योग र ${karanaName} करण`);
 
   const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const englishDateStr = `${monthNamesEn[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 
+  const isAbroad = locConfig.isInternational || Math.abs(effectiveTz - NEPAL_STD_TZ_HOURS) > 0.01;
+  let nepalSunriseTithi = tithiName;
+  if (isAbroad) {
+    const ktmRef = LOCATION_CONFIGS.Kathmandu;
+    const nepalKundali = calculateFullKundali({
+      name: 'नेपाल मानक तुलना',
+      gender: 'other',
+      birthDate: adDateIso,
+      birthTime: '06:30',
+      birthPlace: ktmRef.nameNe,
+      latitude: ktmRef.lat,
+      longitude: ktmRef.lon,
+      timezone: NEPAL_STD_TZ_HOURS,
+      houseSystem: 'whole_sign',
+      nodeType: 'true',
+    });
+    nepalSunriseTithi = nepalKundali.panchanga.tithiNe || tithiName;
+  }
+
+  const sunriseTithiMatchesNepal = nepalSunriseTithi === tithiName;
+  const diffInfo = formatTimeDiffFromNst(effectiveTz);
+
+  const ritualSyncNoteNe = !isAbroad
+    ? 'तपाईँ नेपाल मानक समय (NST +०५:४५) अनुसार स्थानीय सूर्योदय र मुहूर्त हेर्दै हुनुहुन्छ।'
+    : sunriseTithiMatchesNepal
+      ? `विदेश (${locConfig.nameNe}) र नेपाल दुवै स्थानमा आज सूर्योदय तिथि "${tithiName}" समान छ। पूजा तथा व्रत स्थानीय सूर्योदय र तलको रूपान्तरित मुहूर्त अनुसार गर्नुहोस्।`
+      : `ध्यान दिनुहोस्: समय क्षेत्र अन्तर (${diffInfo.labelNe}) का कारण स्थानीय सूर्योदयमा "${tithiName}" र नेपाल सूर्योदयमा "${nepalSunriseTithi}" रहेको छ। स्थानीय उदयव्यापिनी तिथि र तलको NST↔स्थानीय समय तालिका मिलाएर व्रत/पूजा संकल्प गर्नुहोस्।`;
+
+  const ritualSyncNoteEn = !isAbroad
+    ? 'Calculated directly in Nepal Standard Time (NST UTC+05:45).'
+    : sunriseTithiMatchesNepal
+      ? `Sunrise Tithi matches Nepal (${tithiName}). Perform daily rituals according to your local sunrise and the synced timings below.`
+      : `Timezone Offset Notice (${diffInfo.labelEn}): Local sunrise Tithi is ${tithiName}, whereas Kathmandu sunrise Tithi is ${nepalSunriseTithi}. Use your local sunrise Tithi and the NST-to-Local converter for Vrata/Puja sankalpa.`;
+
+  const nstSync: NstSyncDetail = {
+    localTzHours: effectiveTz,
+    localUtcLabel: formatUtcOffsetLabel(effectiveTz),
+    nstUtcLabel: formatUtcOffsetLabel(NEPAL_STD_TZ_HOURS),
+    diffMinutesFromNst: diffInfo.diffMinutes,
+    diffLabelNe: diffInfo.labelNe,
+    diffLabelEn: diffInfo.labelEn,
+    isAbroad,
+    sunriseNst: convertTimeBetweenZones(sunriseStr, effectiveTz, NEPAL_STD_TZ_HOURS, date).formattedNe,
+    sunsetNst: convertTimeBetweenZones(sunsetStr, effectiveTz, NEPAL_STD_TZ_HOURS, date).formattedNe,
+    abhijitNst: convertTimeRangeBetweenZones(abhijitStr, effectiveTz, NEPAL_STD_TZ_HOURS, date),
+    rahuKaalNst: convertTimeRangeBetweenZones(rahuKaalStr, effectiveTz, NEPAL_STD_TZ_HOURS, date),
+    tithiEndNst: convertTimeBetweenZones(formattedTithiEnd, effectiveTz, NEPAL_STD_TZ_HOURS, date).formattedNe,
+    nakshatraEndNst: convertTimeBetweenZones(formattedNakEnd, effectiveTz, NEPAL_STD_TZ_HOURS, date).formattedNe,
+    nepalSunriseTithi,
+    sunriseTithiMatchesNepal,
+    ritualSyncNoteNe,
+    ritualSyncNoteEn,
+  };
+
   return {
-    adDate: date.toISOString().split('T')[0],
+    adDate: adDateIso,
     englishDate: englishDateStr,
     bsDateStr: bs.formatted,
     bsYear: bs.year,
@@ -398,43 +933,56 @@ export function getAstronomicalPanchang(targetDate: Date, locationName: string =
     bsDay: bs.day,
     dayNameNe,
     dayNameEn,
-    vikramSamvat: `${toDevanagariDigits(bs.year)} (Vikram Samvat)`,
-    nepalSamvat: `${toDevanagariDigits(bs.year - 937)} (Nepal Samvat)`,
-    shakaSamvat: `${toDevanagariDigits(bs.year - 135)} (Shaka Samvat)`,
+    varaNe,
+    vikramSamvat: `${toDevanagariDigits(kp.vikramYear || bs.year)} (Vikram Samvat)`,
+    nepalSamvat: `${toDevanagariDigits(bs.month >= 8 ? bs.year - 936 : bs.year - 937)} (Nepal Samvat)`,
+    shakaSamvat: `${toDevanagariDigits(kp.shakaYear || bs.year - 135)} (Shaka Samvat)`,
     samvatsara,
+    solarMasa: kp.solarMasaNe || bs.monthName,
+    chandraMasa: kp.chandraMasaNe || bs.monthName,
     locationNameNe: locConfig.nameNe,
     locationDesc: locConfig.desc,
     paksha,
     ayana,
     ritu,
-    
-    tithi: `${tithiName} - सम्म ${formattedTithiEnd}`,
+
+    tithi: `${tithiName}${kp.tithiGhatiPal ? ` (${kp.tithiGhatiPal})` : ''}`,
     tithiNumber: tithiIndex + 1,
     tithiEndApprox: formattedTithiEnd,
-    
+    tithiEndsToday: activeEndsToday,
+    isExactMoment: exactMoment,
+
     nakshatra: nakshatraName,
     nakshatraPad,
-    nakshatraEndApprox: '१०:१५ PM',
-    
+    nakshatraEndApprox: formattedNakEnd,
+
     yoga: yogaName,
     karana: karanaName,
-    
+
     sunrise: sunriseStr,
     sunset: sunsetStr,
     moonrise: moonriseStr,
     moonset: moonsetStr,
-    
+
     sunSign,
     moonSign,
-    
+    guruSign,
+    mangalSign,
+    budhaSign,
+    shukraSign,
+    shaniSign,
+    rahuSign,
+    ketuSign,
+    planetaryTransits,
+
     abhijitMuhurat: abhijitStr,
     rahuKaal: rahuKaalStr,
     yamaganda: yamagandaStr,
     gulikaiKaal: `${formatTime(sunriseMin + 120)} - ${formatTime(sunriseMin + 210)}`,
-    
+
     dishaShool,
     dishaShoolRemedy,
-    
+
     shubhaSait: {
       shubhaBela,
       amritBela,
@@ -444,7 +992,8 @@ export function getAstronomicalPanchang(targetDate: Date, locationName: string =
       grihaPraveshSait,
       pasniVyaparSait
     },
-    specialEvents
+    specialEvents,
+    nstSync,
   };
 }
 

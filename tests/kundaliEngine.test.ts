@@ -272,4 +272,31 @@ describe('Astrology Calculation Engine Accuracy Tests', () => {
     expect(p350.pad).toBe(2);
   });
 
+  it('12. Rahu-Ketu Divisional Charts: Parashari Math Conjunction & Opposite Mode', () => {
+    const testDate = new Date(Date.UTC(1995, 4, 15, 2, 45, 0));
+    const ayanamsa = calculateLahiriAyanamsa(calculateJulianDay(testDate));
+    const planets = calculatePlanetaryPositions(testDate, ayanamsa, 45.0, 'true');
+
+    // Default: Parashari Mode
+    const parashariCharts = calculateDivisionalCharts(planets, 'parashari');
+    const d20 = parashariCharts.find((c) => c.code === 'D20');
+    expect(d20).toBeDefined();
+
+    // In Parashari D20, Rahu and Ketu naturally land in the exact same house
+    const d20RahuHouse = d20?.houses.find((h) => h.planets.includes('राहु'));
+    const d20KetuHouse = d20?.houses.find((h) => h.planets.includes('केतु'));
+    expect(d20RahuHouse?.houseNum).toBe(d20KetuHouse?.houseNum);
+
+    // Opposite Mode: Ketu is strictly placed in the 7th house (6 signs away) from Rahu
+    const oppositeCharts = calculateDivisionalCharts(planets, 'opposite');
+    const d20Opp = oppositeCharts.find((c) => c.code === 'D20');
+    const oppRahuHouse = d20Opp?.houses.find((h) => h.planets.includes('राहु'));
+    const oppKetuHouse = d20Opp?.houses.find((h) => h.planets.includes('केतु'));
+    expect(oppRahuHouse).toBeDefined();
+    expect(oppKetuHouse).toBeDefined();
+    // 7th house is (houseNum + 6 - 1) % 12 + 1
+    const expectedKetuHouse = ((oppRahuHouse!.houseNum - 1 + 6) % 12) + 1;
+    expect(oppKetuHouse!.houseNum).toBe(expectedKetuHouse);
+  });
+
 });

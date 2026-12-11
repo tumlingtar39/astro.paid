@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#3a200a" />
+      <stop offset="55%" stop-color="#231409" />
+      <stop offset="100%" stop-color="#1c130b" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="omGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="45%" stop-color="#fcd34d" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base Rounded Tile -->
+  <rect width="512" height="512" rx="96" fill="url(#bgGrad)" />
+
+  <!-- Outer Sacred Circle Border -->
+  <circle cx="256" cy="256" r="220" fill="none" stroke="url(#goldGrad)" stroke-width="7" opacity="0.92" />
+  <circle cx="256" cy="256" r="204" fill="none" stroke="#b45309" stroke-width="2.5" stroke-dasharray="10 8" opacity="0.75" />
+
+  <!-- 8-Pointed Ashtadala Vedic Star / Yantra -->
+  <g stroke="url(#goldGrad)" stroke-width="4.5" fill="none" opacity="0.88">
+    <rect x="132" y="132" width="248" height="248" rx="14" />
+    <rect x="132" y="132" width="248" height="248" rx="14" transform="rotate(45 256 256)" />
+  </g>
+
+  <!-- Inner Medallion Disc -->
+  <circle cx="256" cy="256" r="136" fill="#1b1008" stroke="url(#goldGrad)" stroke-width="5.5" />
+  <circle cx="256" cy="256" r="122" fill="none" stroke="#fbbf24" stroke-width="1.5" opacity="0.45" />
+
+  <!-- Cardinal Auspicious Dots -->
+  <g fill="#fcd34d">
+    <circle cx="256" cy="54" r="6" />
+    <circle cx="256" cy="458" r="6" />
+    <circle cx="54" cy="256" r="6" />
+    <circle cx="458" cy="256" r="6" />
+  </g>
+
+  <!-- Central Sacred Om Symbol -->
+  <text
+    x="256"
+    y="328"
+    text-anchor="middle"
+    font-family="'Noto Serif Devanagari', 'Noto Sans Devanagari', serif"
+    font-weight="700"
+    font-size="184"
+    fill="url(#omGrad)"
+  >ॐ</text>
+</svg>

@@ -84,7 +84,7 @@ export const SAMVATSARA_60_NAMES: { index: number; ne: string; en: string }[] = 
   { index: 48, ne: 'राक्षस', en: 'Rakshasa' },
   { index: 49, ne: 'अनल', en: 'Anala' },
   { index: 50, ne: 'पिङ्गल', en: 'Pingala' },
-  { index: 51, ne: 'कालयुक्त', en: 'Kalayukta' },
+  { index: 51, ne: 'रौद्र', en: 'Raudra' }, // नेपाल पञ्चाङ्ग निर्णायक विकास समितिद्वारा कालयुक्त हटाई हाल रौद्र संवत्सर कायम
   { index: 52, ne: 'सिद्धार्थी', en: 'Siddharthi' },
   { index: 53, ne: 'रौद्र', en: 'Raudra' },
   { index: 54, ne: 'दुर्मति', en: 'Durmati' },
@@ -96,8 +96,15 @@ export const SAMVATSARA_60_NAMES: { index: number; ne: string; en: string }[] = 
 ];
 
 export function getSamvatsaraAtBirth(bsYear: number): { index: number; ne: string; en: string } {
+  // नेपाल पञ्चाङ्ग निर्णायक विकास समितिले कालयुक्त संवत्सर हटाएको हुँदा हालको संवत्सर रौद्र संवत्सर हो
+  if (bsYear >= 2081 && bsYear <= 2083) {
+    return { index: 53, ne: 'रौद्र', en: 'Raudra' };
+  }
   const index = ((bsYear + 9) % 60 + 60) % 60;
-  return SAMVATSARA_60_NAMES[index] || SAMVATSARA_60_NAMES[0];
+  if (index === 51) {
+    return { index: 53, ne: 'रौद्र', en: 'Raudra' };
+  }
+  return SAMVATSARA_60_NAMES[index] || SAMVATSARA_60_NAMES[53];
 }
 
 // ==========================================
@@ -1333,11 +1340,16 @@ export function calculateUnDeductedDashas(moonDegree: number, birthDate: Date): 
 // DIVISIONAL CHARTS ENGINE (SHODASHVARGA)
 // ==========================================
 
-export function calculateDivisionalCharts(planets: DetailedPlanetPosition[]): DivisionalChartData[] {
+export function calculateDivisionalCharts(
+  planets: DetailedPlanetPosition[],
+  rahuKetuMode: 'parashari' | 'opposite' = 'parashari'
+): DivisionalChartData[] {
   const lagna = planets.find((p) => p.id === 'lagna') || planets[0];
+  const rahu = planets.find((p) => p.id === 'rahu');
 
   const createChartHouses = (getPlanetSign: (p: DetailedPlanetPosition) => number): DivisionalChartData['houses'] => {
     const lagnaDivSign = getPlanetSign(lagna);
+    const rahuDivSign = rahu ? getPlanetSign(rahu) : null;
     const houses: DivisionalChartData['houses'] = [];
 
     for (let h = 1; h <= 12; h++) {
@@ -1345,7 +1357,15 @@ export function calculateDivisionalCharts(planets: DetailedPlanetPosition[]): Di
       const rashi = RASHI_NAMES[signIdx];
 
       const occupants = planets
-        .filter((p) => p.id !== 'lagna' && getPlanetSign(p) === signIdx)
+        .filter((p) => {
+          if (p.id === 'lagna') return false;
+          // In 'opposite' mode, Ketu is placed strictly 6 signs (7th house) opposite to Rahu in this divisional chart
+          if (rahuKetuMode === 'opposite' && p.id === 'ketu' && rahuDivSign !== null) {
+            const ketuOppositeSign = (rahuDivSign + 6) % 12;
+            return signIdx === ketuOppositeSign;
+          }
+          return getPlanetSign(p) === signIdx;
+        })
         .map((p) => p.nameNe);
 
       houses.push({
@@ -2195,6 +2215,29 @@ export function calculatePanchangaForBirth(
     tithiTransitionGhatiPal = formatToGhatiPala(transGhati);
   }
 
+  // Exact Active Tithi Transition (relative to utcDate / exact target instant)
+  const birthTithiIdxCalc = Math.floor(diff / 12) + 1;
+  const activeTithiTransDate =
+    birthTithiIdxCalc === dayTithiIndex
+      ? tithiTransDate
+      : findAngleCrossing(
+          utcDate,
+          30,
+          (d) => getSiderealState(d).diff,
+          birthTithiIdxCalc * 12
+        );
+  let activeTithiTransitionTime = '—';
+  let activeTithiEndsToday = false;
+  if (activeTithiTransDate) {
+    activeTithiTransitionTime = formatLocalDate(activeTithiTransDate);
+    const transLocal = new Date(activeTithiTransDate.getTime() + tzOffsetMs);
+    activeTithiEndsToday =
+      activeTithiTransDate.getTime() > utcDate.getTime() &&
+      transLocal.getUTCFullYear() === bYear &&
+      transLocal.getUTCMonth() + 1 === bMonth &&
+      transLocal.getUTCDate() === bDay;
+  }
+
   // Nakshatra Transition
   const nakTargetDeg = (dayNakIdx + 1) * (360 / 27);
   const nakTransDate = findAngleCrossing(
@@ -2406,6 +2449,8 @@ export function calculatePanchangaForBirth(
     tithiBhogyaGhatiPal,
     tithiTransitionTime,
     tithiTransitionGhatiPal,
+    activeTithiTransitionTime,
+    activeTithiEndsToday,
     dayTithiNe: dayTithiNameNe,
     birthTithiNe: tithiNameNe,
     pakshaNe,
@@ -2752,7 +2797,7 @@ export function calculateFullKundali(input: KundaliInput): KundaliResult {
   const currentDashaSummary = `${activeDasha.planetNe} महादशा (${activeDasha.startDate} देखि ${activeDasha.endDate})`;
 
   // 7. Divisional Charts (Shodashvarga D1 to D60)
-  const divisionalCharts = calculateDivisionalCharts(planetPositions);
+  const divisionalCharts = calculateDivisionalCharts(planetPositions, input.rahuKetuVargaMode || 'parashari');
 
   // 8. Yogas
   const yogas = detectYogas(planetPositions, houseDetails);

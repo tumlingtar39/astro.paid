@@ -10,8 +10,7 @@ import {
   redeemVoucherCodeAsync,
 } from '../lib/subscriptionService';
 import { useAuth, SUPER_ADMIN_EMAIL } from './AuthContext';
-import { getStoredLicenseKey } from '../lib/deviceSecurity';
-import { findBestActiveLicenseForDevice, getLicenseExpiryInfo, LicenseExpiryInfo } from '../lib/licenseService';
+import type { LicenseExpiryInfo } from '../lib/licenseHelpers';
 
 interface SubscriptionContextType {
   currentPlan: SubscriptionPlanId;
@@ -58,9 +57,18 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const refreshSubscription = useCallback(async () => {
     // 1. Check existing stored subscription
     const existing = getStoredSubscription();
-    
+
+    // Super-admin / master owner does not need device license network queries on startup
+    if (isSuperAdmin) {
+      if (existing) {
+        setSubscription(existing);
+      }
+      return;
+    }
+
     // 2. Check if device has an authorized license record
     try {
+      const { findBestActiveLicenseForDevice } = await import('../lib/licenseService');
       const activeLic = await findBestActiveLicenseForDevice();
       if (activeLic && activeLic.licenseKey) {
         const tier = (activeLic.tier || 'vip').toLowerCase() as SubscriptionPlanId;
@@ -88,6 +96,15 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (existing && (existing.voucherCode === '2M2DU6HKX9' || isSuperAdmin)) {
       setSubscription(existing);
+    } else if (
+      typeof navigator !== 'undefined' &&
+      !navigator.onLine &&
+      existing &&
+      existing.status === 'active' &&
+      (existing.expiresAt === 0 || existing.expiresAt > Date.now())
+    ) {
+      // Preserve locally verified active subscription while offline
+      setSubscription(existing);
     } else {
       // No active authorized license on this device
       setSubscription(null);
@@ -98,7 +115,29 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [isSuperAdmin]);
 
   useEffect(() => {
-    refreshSubscription();
+    const win = window as any;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(() => {
+        void refreshSubscription();
+      }, { timeout: 1400 });
+    } else {
+      timerId = setTimeout(() => {
+        void refreshSubscription();
+      }, 900);
+    }
+    const handleOnline = () => {
+      void refreshSubscription();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [refreshSubscription]);
 
   // Expiry calculation

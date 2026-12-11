@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { RahuKetuVargaMode } from '../types';
 
 export type FontScaleLevel = 'normal' | 'large' | 'extra-large' | 'ultra-vision';
 
@@ -10,9 +11,14 @@ interface AccessibilityContextType {
   setHighContrast: (val: boolean | ((prev: boolean) => boolean)) => void;
   chartSingleLetterOnly: boolean;
   setChartSingleLetterOnly: (val: boolean | ((prev: boolean) => boolean)) => void;
+  rahuKetuVargaMode: RahuKetuVargaMode;
+  setRahuKetuVargaMode: (mode: RahuKetuVargaMode) => void;
   increaseFontSize: () => void;
   decreaseFontSize: () => void;
   resetFontSize: () => void;
+  isSettingsOpen: boolean;
+  openSettings: () => void;
+  closeSettings: () => void;
 }
 
 const AccessibilityContext = createContext<AccessibilityContextType | undefined>(undefined);
@@ -46,7 +52,43 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   });
 
-  const [chartSingleLetterOnly, setChartSingleLetterOnly] = useState<boolean>(true);
+  const [chartSingleLetterOnly, setChartSingleLetterOnlyState] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('jyotish_single_letter_chart');
+      if (saved !== null) {
+        return saved === 'true';
+      }
+    } catch {
+      // fallback
+    }
+    return true;
+  });
+
+  const [rahuKetuVargaMode, setRahuKetuVargaModeState] = useState<RahuKetuVargaMode>(() => {
+    try {
+      const saved = localStorage.getItem('jyotish_rahu_ketu_varga_mode');
+      if (saved === 'opposite' || saved === 'parashari') {
+        return saved;
+      }
+    } catch {
+      // fallback
+    }
+    return 'parashari';
+  });
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
+
+  const openSettings = () => setIsSettingsOpen(true);
+  const closeSettings = () => setIsSettingsOpen(false);
+
+  const setRahuKetuVargaMode = (mode: RahuKetuVargaMode) => {
+    setRahuKetuVargaModeState(mode);
+    try {
+      localStorage.setItem('jyotish_rahu_ketu_varga_mode', mode);
+    } catch {
+      // ignore
+    }
+  };
 
   const setFontScale = (scale: FontScaleLevel) => {
     setFontScaleState(scale);
@@ -55,6 +97,18 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // ignore
     }
+  };
+
+  const setChartSingleLetterOnly = (val: boolean | ((prev: boolean) => boolean)) => {
+    setChartSingleLetterOnlyState((prev) => {
+      const nextVal = typeof val === 'function' ? val(prev) : val;
+      try {
+        localStorage.setItem('jyotish_single_letter_chart', String(nextVal));
+      } catch {
+        // ignore
+      }
+      return nextVal;
+    });
   };
 
   useEffect(() => {
@@ -91,9 +145,14 @@ export const AccessibilityProvider: React.FC<{ children: React.ReactNode }> = ({
         setHighContrast,
         chartSingleLetterOnly,
         setChartSingleLetterOnly,
+        rahuKetuVargaMode,
+        setRahuKetuVargaMode,
         increaseFontSize,
         decreaseFontSize,
         resetFontSize,
+        isSettingsOpen,
+        openSettings,
+        closeSettings,
       }}
     >
       {children}
@@ -113,9 +172,14 @@ export const useAccessibility = (): AccessibilityContextType => {
       setHighContrast: () => {},
       chartSingleLetterOnly: true,
       setChartSingleLetterOnly: () => {},
+      rahuKetuVargaMode: 'parashari',
+      setRahuKetuVargaMode: () => {},
       increaseFontSize: () => {},
       decreaseFontSize: () => {},
       resetFontSize: () => {},
+      isSettingsOpen: false,
+      openSettings: () => {},
+      closeSettings: () => {},
     };
   }
   return context;

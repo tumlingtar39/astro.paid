@@ -1,5 +1,3 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from './firebase';
 import { getOrCreateDeviceId } from './deviceSecurity';
 
 export type SubscriptionPlanId = 'free' | 'simple' | 'vip' | 'vvip' | 'lifetime';
@@ -233,14 +231,19 @@ export function saveSubscription(sub: UserSubscription): void {
       window.dispatchEvent(new CustomEvent('jyotish_subscription_updated', { detail: sub }));
     } catch (_) {}
 
-    // Also sync to cloud firestore in background
-    if (db && sub.customerPhone) {
+    // Also sync to cloud firestore in background (lazy-loaded so startup stays instant)
+    if (sub.customerPhone) {
       const cleanPhone = sub.customerPhone.replace(/\D/g, '');
       if (cleanPhone.length >= 8) {
-        setDoc(doc(db, 'subscriptions', cleanPhone), {
-          ...sub,
-          updatedAt: Date.now()
-        }, { merge: true }).catch(() => {});
+        Promise.all([import('firebase/firestore'), import('./firebase')])
+          .then(([{ doc, setDoc }, { db }]) => {
+            if (!db) return;
+            return setDoc(doc(db, 'subscriptions', cleanPhone), {
+              ...sub,
+              updatedAt: Date.now()
+            }, { merge: true });
+          })
+          .catch(() => {});
       }
     }
   } catch (e) {

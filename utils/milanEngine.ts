@@ -857,8 +857,24 @@ export function evaluateManglikMatching(
 // =========================================================================
 
 export function matchKundalis(
-  boyData: { rashiIdx: number; nakIdx: number; pad: number; name?: string; planets?: DetailedPlanetPosition[] },
-  girlData: { rashiIdx: number; nakIdx: number; pad: number; name?: string; planets?: DetailedPlanetPosition[] }
+  boyData: {
+    rashiIdx: number;
+    nakIdx: number;
+    pad: number;
+    name?: string;
+    planets?: DetailedPlanetPosition[];
+    lagnaNe?: string;
+    lagnaEn?: string;
+  },
+  girlData: {
+    rashiIdx: number;
+    nakIdx: number;
+    pad: number;
+    name?: string;
+    planets?: DetailedPlanetPosition[];
+    lagnaNe?: string;
+    lagnaEn?: string;
+  }
 ): KundaliMilanResult {
   const boyName = boyData.name || 'केटा (Groom)';
   const girlName = girlData.name || 'केटी (Bride)';
@@ -937,6 +953,13 @@ export function matchKundalis(
   if (hasActiveShadashtak) {
     remediesNe.push('षडाष्टक दोष निवारणका लागि भगवान विष्णु र लक्ष्मीको संयुक्त उपासना तथा मङ्गल-शनि शान्ति गर्नुहोस्।');
   }
+  if (manglikAnalysis?.remediesNe?.length) {
+    for (const rem of manglikAnalysis.remediesNe) {
+      if (!remediesNe.includes(rem)) {
+        remediesNe.push(rem);
+      }
+    }
+  }
 
   return {
     totalPoints,
@@ -954,7 +977,9 @@ export function matchKundalis(
       nakshatraNe: boyNak.nameNe,
       nakshatraEn: boyNak.nameEn,
       pad: boyData.pad,
-      rashiLordNe: boyRashi.lordNe
+      rashiLordNe: boyRashi.lordNe,
+      lagnaNe: boyData.lagnaNe,
+      lagnaEn: boyData.lagnaEn
     },
     girlInfo: {
       name: girlName,
@@ -963,7 +988,9 @@ export function matchKundalis(
       nakshatraNe: girlNak.nameNe,
       nakshatraEn: girlNak.nameEn,
       pad: girlData.pad,
-      rashiLordNe: girlRashi.lordNe
+      rashiLordNe: girlRashi.lordNe,
+      lagnaNe: girlData.lagnaNe,
+      lagnaEn: girlData.lagnaEn
     },
     kootas: ashtakoot.kootas,
     bhakootRelation: ashtakoot.bhakootRelation,
@@ -974,4 +1001,48 @@ export function matchKundalis(
     recommendationEn: verdictSummaryEn,
     remediesNe
   };
+}
+
+/**
+ * Calculate Kundali Milan directly from Boy & Girl Birth Date, Time, and Place
+ * Computes full sidereal charts (Chandra Rashi, Nakshatra, Pada, Lagna, Manglik Dosha)
+ * and evaluates Ashtakoot 36 Guna + Manglik compatibility.
+ */
+export function matchKundalisFromBirthDetails(
+  boyInput: KundaliInput,
+  girlInput: KundaliInput
+): KundaliMilanResult {
+  if (!boyInput.birthDate || !boyInput.birthTime) {
+    throw new Error('केटा (वर) को जन्म मिति र जन्म समय अनिवार्य छ।');
+  }
+  if (!girlInput.birthDate || !girlInput.birthTime) {
+    throw new Error('केटी (वधू) को जन्म मिति र जन्म समय अनिवार्य छ।');
+  }
+
+  const boyKundali = calculateFullKundali(boyInput);
+  const girlKundali = calculateFullKundali(girlInput);
+
+  const boyMoon = boyKundali.planetPositions.find((p) => p.id === 'moon');
+  const girlMoon = girlKundali.planetPositions.find((p) => p.id === 'moon');
+
+  return matchKundalis(
+    {
+      rashiIdx: boyMoon ? boyMoon.rashiIndex : 0,
+      nakIdx: boyMoon ? boyMoon.nakshatraIndex : 0,
+      pad: boyMoon ? boyMoon.pad : 1,
+      name: boyInput.name?.trim() || 'वर (केटा)',
+      planets: boyKundali.planetPositions,
+      lagnaNe: boyKundali.lagna,
+      lagnaEn: boyKundali.lagnaEnglish
+    },
+    {
+      rashiIdx: girlMoon ? girlMoon.rashiIndex : 0,
+      nakIdx: girlMoon ? girlMoon.nakshatraIndex : 0,
+      pad: girlMoon ? girlMoon.pad : 1,
+      name: girlInput.name?.trim() || 'वधू (केटी)',
+      planets: girlKundali.planetPositions,
+      lagnaNe: girlKundali.lagna,
+      lagnaEn: girlKundali.lagnaEnglish
+    }
+  );
 }

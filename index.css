@@ -306,10 +306,15 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 8px);
 }
 
-/* Specific smooth transitions without heavy performance cost on mobile */
-button, a, input, select {
+/* Specific smooth transitions without heavy performance cost on mobile + instant One-Tap touch response */
+html, body {
+  touch-action: manipulation;
+}
+
+button, a, input, select, [role="button"] {
+  touch-action: manipulation;
   transition-property: background-color, border-color, color, opacity, transform;
-  transition-duration: 0.15s;
+  transition-duration: 0.12s;
   transition-timing-function: ease-out;
   -webkit-tap-highlight-color: transparent;
 }

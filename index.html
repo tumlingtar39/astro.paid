@@ -3,14 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c130b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ज्योतिषगुरु" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="description" content="वैदिक ज्योतिष गुरु (Baidik Jyotish Guru) - कुण्डली, दशा, पञ्चाङ्ग, राशिफल, वास्तु तथा फलादेश।" />
     <meta property="og:title" content="वैदिक ज्योतिष गुरु (Baidik Jyotish Guru)" />
     <meta property="og:description" content="वैदिक ज्योतिष गुरु (Baidik Jyotish Guru) - कुण्डली, दशा, पञ्चाङ्ग, राशिफल, वास्तु तथा फलादेश।" />
     <title>वैदिक ज्योतिष गुरु (Baidik Jyotish Guru)</title>
   </head>
-  <body class="overflow-x-hidden antialiased">
-    <div id="root"></div>
+  <body class="overflow-x-hidden antialiased bg-[#1c130b] text-amber-50">
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1c130b;color:#fcd34d;font-family:serif;">
+        <div style="text-align:center;">
+          <div style="font-size:2.2rem;line-height:1;margin-bottom:0.5rem;">ॐ</div>
+          <div style="font-size:0.9rem;opacity:0.85;">वैदिक ज्योतिष गुरु...</div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        setTimeout(function () {
+          if (window.__JYOTISH_APP_MOUNTED__) return;
+          var root = document.getElementById('root');
+          if (!root) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:#1c130b;color:#fef3c7;font-family:sans-serif;text-align:center;">' +
+            '<div style="max-width:360px;background:rgba(41,28,16,0.95);border:1px solid rgba(251,191,36,0.3);border-radius:16px;padding:1.5rem;">' +
+            '<div style="font-size:2rem;color:#fcd34d;margin-bottom:0.5rem;">ॐ</div>' +
+            '<h2 style="font-size:1.1rem;font-weight:700;margin:0 0 0.5rem;">एप खोल्न समय लागिरहेको छ</h2>' +
+            '<p style="font-size:0.875rem;color:#fde68a;opacity:0.85;margin:0 0 1rem;">पुरानो क्यास (Cache) का कारण समस्या आएको हुन सक्छ। कृपया तलको बटन थिचेर पुनः लोड गर्नुहोस्।</p>' +
+            '<button id="jyotish-boot-recover" style="background:#d97706;color:#fff;border:none;border-radius:10px;padding:0.65rem 1.25rem;font-size:0.9rem;font-weight:600;cursor:pointer;">पुनः लोड गर्नुहोस् (Reload)</button>' +
+            '</div></div>';
+          var btn = document.getElementById('jyotish-boot-recover');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              Promise.resolve()
+                .then(function () {
+                  if ('serviceWorker' in navigator) {
+                    return navigator.serviceWorker.getRegistrations().then(function (regs) {
+                      return Promise.all(regs.map(function (r) { return r.unregister(); }));
+                    });
+                  }
+                })
+                .then(function () {
+                  if ('caches' in window) {
+                    return caches.keys().then(function (keys) {
+                      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                    });
+                  }
+                })
+                .catch(function () {})
+                .finally(function () {
+                  window.location.reload();
+                });
+            });
+          }
+        }, 10000);
+      })();
+    </script>
   </body>
 </html>
 

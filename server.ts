@@ -1,14 +1,28 @@
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
+import { createServer as createViteServer, type ViteDevServer } from 'vite';
+import { analyzeVastuPlacement } from './src/utils/vastuEngine';
+import { VastuDirectionCode, VastuRoomType } from './src/types';
 
 dotenv.config();
 
+function resolveServerPort(): number {
+  const portFlagIdx = process.argv.indexOf('--port');
+  if (portFlagIdx !== -1 && process.argv[portFlagIdx + 1]) {
+    const parsed = Number(process.argv[portFlagIdx + 1]);
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+  }
+  const envDefault = Number(process.env.DEFAULT_APP_PORT);
+  if (Number.isInteger(envDefault) && envDefault > 0) return envDefault;
+  return 3000;
+}
+
 const app = express();
-const PORT = 3000;
+const PORT = resolveServerPort();
 
 app.use(express.json({ limit: '10mb' }));
 
@@ -28,12 +42,31 @@ function getGeminiClient() {
   });
 }
 
-// Robust Gemini AI Generation Helper supporting supported models with automatic failover
+let geminiCooldownUntil = 0;
+
+function isRateLimitError(err: any): boolean {
+  const status = err?.status || err?.code || err?.response?.status;
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    status === 429 ||
+    msg.includes('429') ||
+    msg.includes('rate exceeded') ||
+    msg.includes('rate limit') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('quota')
+  );
+}
+
+// Robust Gemini AI Generation Helper supporting supported models with automatic failover & rate-limit protection
 async function generateWithGemini(
   contents: any,
   systemInstruction?: string,
   temperature = 0.7
 ): Promise<string> {
+  if (Date.now() < geminiCooldownUntil) {
+    throw new Error('Gemini rate-limit cooldown active; using instant offline fallback.');
+  }
+
   const ai = getGeminiClient();
   // gemini-3.1-flash-lite is the fastest, reliable model in the modern SDK
   const candidateModels = ['gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash'];
@@ -54,6 +87,11 @@ async function generateWithGemini(
       }
     } catch (err: any) {
       lastError = err;
+      if (isRateLimitError(err)) {
+        geminiCooldownUntil = Date.now() + 30000;
+        console.warn(`[Gemini] Rate limit hit on ${model}; cooling down 30s and using fallback.`);
+        break;
+      }
       console.warn(`[Gemini] Model ${model} failed, trying next candidate:`, err?.message || err);
     }
   }
@@ -215,6 +253,8 @@ Feel free to ask any follow-up question!`;
     });
   }
 });
+const rashifalAiCache = new Map<string, { text: string; ts: number }>();
+
 app.post('/api/rashifal-ai', async (req, res) => {
   try {
     const { rashi, period = 'daily', language = 'ne', targetDate } = req.body;
@@ -223,7 +263,14 @@ app.post('/api/rashifal-ai', async (req, res) => {
       return res.status(400).json({ error: language === 'en' ? 'Rashi name is required.' : 'राशी नाम आवश्यक छ।' });
     }
 
-    const dateNotice = targetDate ? `(Date: ${targetDate})` : `(Date: ${new Date().toISOString().split('T')[0]})`;
+    const dayKey = targetDate || new Date().toISOString().split('T')[0];
+    const cacheKey = `${rashi}:${period}:${language}:${dayKey}`;
+    const cached = rashifalAiCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 6 * 60 * 60 * 1000) {
+      return res.json({ rashi, period, predictionText: cached.text });
+    }
+
+    const dateNotice = targetDate ? `(Date: ${targetDate})` : `(Date: ${dayKey})`;
 
     const periodNamesNe: { [key: string]: string } = {
       daily: `दैनिक (Today ${dateNotice})`,
@@ -280,6 +327,10 @@ Keep tone respectful, traditional yet encouraging. Use words like ॐ, शुभ
 
     try {
       const responseText = await generateWithGemini(prompt, undefined, 0.7);
+      if (responseText) {
+        if (rashifalAiCache.size > 200) rashifalAiCache.clear();
+        rashifalAiCache.set(cacheKey, { text: responseText, ts: Date.now() });
+      }
 
       return res.json({
         rashi,
@@ -476,211 +527,14 @@ app.post('/api/guna-milan', (req, res) => {
 app.post('/api/vastu-check', (req, res) => {
   try {
     const { roomType, direction, language = 'ne' } = req.body;
-
-    const vastuRulesNe: { [key: string]: { best: string[], neutral: string[], bad: string[], remedy: string } } = {
-      entrance: {
-        best: ['E', 'N', 'NE'],
-        neutral: ['NW'],
-        bad: ['S', 'SW', 'SE'],
-        remedy: 'मुख्य ढोकामा तामाको वास्तु यन्त्र, पहेँलो/केसरी रङको प्रयोग र पञ्चमुखी हनुमान जीको फोटो/चित्र राख्नुहोस्।'
-      },
-      kitchen: {
-        best: ['SE', 'NW'],
-        neutral: ['E'],
-        bad: ['NE', 'SW', 'N'],
-        remedy: 'भान्छा घरको आग्नेय कोण (South-East) मा रातो बल्ब बाल्नुहोस् र भित्तामा हल्का पहेँलो वा केसरी रङ लगाउनुहोस्।'
-      },
-      bedroom: {
-        best: ['SW', 'S', 'W'],
-        neutral: ['NW'],
-        bad: ['NE', 'SE'],
-        remedy: 'सुत्ने बेडको शिर उत्तर दिशामा नराख्नुहोस् (दक्षिण वा पूर्व शीर गरेर सुत्ने)। ईशान कोण खाली र सफा राख्नुहोस्।'
-      },
-      pooja: {
-        best: ['NE', 'E', 'N'],
-        neutral: ['Center'],
-        bad: ['S', 'SW', 'SE'],
-        remedy: 'पूजा कोठामा नित्य दियो बाल्नुहोस् र गंगाजल छर्कनुहोस्। भगवानको मुख पूर्व वा उत्तर फर्काएर राख्नुहोस्।'
-      },
-      bathroom: {
-        best: ['NW', 'W', 'S'],
-        neutral: ['SE'],
-        bad: ['NE', 'N', 'E', 'Center'],
-        remedy: 'बाथरूममा सिसाको कचौरामा खडा नुन (Rock Salt) राख्नुहोस् र प्रत्येक हप्ता परिवर्तन गर्नुहोस्।'
-      },
-      locker: {
-        best: ['N', 'NE', 'E'],
-        neutral: ['Center'],
-        bad: ['S', 'SE', 'SW'],
-        remedy: 'सन्दुक वा ढुकुटी उत्तर दिशातर्फ फर्कने गरी राख्नुहोस्। ढुकुटीको भित्री भागमा कुबेर यन्त्र वा श्रीयन्त्र स्थापना गर्नुहोस्।'
-      }
-    };
-
-    const vastuRulesEn: { [key: string]: { best: string[], neutral: string[], bad: string[], remedy: string } } = {
-      entrance: {
-        best: ['E', 'N', 'NE'],
-        neutral: ['NW'],
-        bad: ['S', 'SW', 'SE'],
-        remedy: 'Place a copper Vastu Pyramid/Yantra at the main entrance, paint with warm yellow/saffron, and display a Panchamukhi Hanuman image.'
-      },
-      kitchen: {
-        best: ['SE', 'NW'],
-        neutral: ['E'],
-        bad: ['NE', 'SW', 'N'],
-        remedy: 'Keep a red light bulb burning in the South-East (Agneya) corner of the kitchen and paint walls with light yellow or saffron.'
-      },
-      bedroom: {
-        best: ['SW', 'S', 'W'],
-        neutral: ['NW'],
-        bad: ['NE', 'SE'],
-        remedy: 'Never sleep with head towards North (sleep towards South or East). Keep North-East corner clean and clutter-free.'
-      },
-      pooja: {
-        best: ['NE', 'E', 'N'],
-        neutral: ['Center'],
-        bad: ['S', 'SW', 'SE'],
-        remedy: 'Light a ghee lamp daily in the Pooja room and sprinkle Holy water (Gangajal). Face idols East or North.'
-      },
-      bathroom: {
-        best: ['NW', 'W', 'S'],
-        neutral: ['SE'],
-        bad: ['NE', 'N', 'E', 'Center'],
-        remedy: 'Keep a bowl of coarse Rock Salt in a glass bowl in the bathroom and replace it weekly to absorb negative energies.'
-      },
-      locker: {
-        best: ['N', 'NE', 'E'],
-        neutral: ['Center'],
-        bad: ['S', 'SE', 'SW'],
-        remedy: 'Position the cash box / locker facing North (direction of Lord Kuber). Place a Kuber Yantra or Shree Yantra inside.'
-      }
-    };
-
-    const vastuRules = language === 'en' ? vastuRulesEn : vastuRulesNe;
-    const rule = vastuRules[roomType] || vastuRules.entrance;
-
-    let status: 'favorable' | 'neutral' | 'unfavorable' = 'neutral';
-    let title = language === 'en' ? 'Balanced Vastu Placement' : 'सन्तुलित वास्तु स्थिति (Balanced)';
-    let desc = language === 'en' ? 'This direction yields moderate benefits for this space.' : 'यो दिशा यस कोठाका लागि मध्यम फलदायी छ।';
-
-    if (rule.best.includes(direction)) {
-      status = 'favorable';
-      title = language === 'en' ? 'Highly Favorable Vastu' : 'अति शुभ एवं वास्तु सम्मत (Highly Favorable)';
-      desc = language === 'en' ? 'This is the most auspicious direction for this room, promoting positive energy, financial growth, and peace.' : 'यो दिशा यस कोठाको लागि सर्वोत्तम मानिन्छ। यसले सकारात्मक ऊर्जा, धन र आरोग्यता अभिवृद्धि गर्दछ।';
-    } else if (rule.bad.includes(direction)) {
-      status = 'unfavorable';
-      title = language === 'en' ? 'Vastu Dosha Warning' : 'वास्तु दोष सम्भावना (Unfavorable / Vastu Dosha)';
-      desc = language === 'en' ? 'Placing this room in this direction may cause elemental imbalance or Vastu flaws.' : 'यो दिशामा यस कोठा हुनाले ऊर्जाको असन्तुलन वा वास्तु दोष उत्पन्न हुन सक्छ।';
-    }
-
-    return res.json({
-      status,
-      title,
-      description: desc,
-      remedies: [
-        rule.remedy,
-        language === 'en' ? 'Burn Camphor and Guggal in the morning and evening to purify household energy.' : 'नित्य बिहान र बेलुका कपूर र गुग्गुलको धूप बालेर घरमा धुवाँ घुमाउनुहोस्।',
-        language === 'en' ? 'Maintain a well-lit, immaculate, and inviting main entryway.' : 'घरको मूल द्वार सफा र उज्यालो राख्नुहोस्।'
-      ],
-      element: direction === 'NE' || direction === 'N'
-        ? (language === 'en' ? 'Water / Ether' : 'जल / आकाश')
-        : direction === 'SE' || direction === 'E'
-        ? (language === 'en' ? 'Fire' : 'अग्नि')
-        : (language === 'en' ? 'Earth / Air' : 'पृथ्वी / वायु'),
-      idealDirections: rule.best
-    });
+    const result = analyzeVastuPlacement(
+      (roomType || 'entrance') as VastuRoomType,
+      (direction || 'NE') as VastuDirectionCode,
+      language === 'en' ? 'en' : 'ne'
+    );
+    return res.json(result);
   } catch (err) {
     return res.status(500).json({ error: 'Vastu analysis error.' });
-  }
-});
-
-// Guna Milan API
-app.post('/api/guna-milan', (req, res) => {
-  try {
-    const { boyName, girlName, boyBirthDate, girlBirthDate, language } = req.body;
-    if (!boyName || !girlName) {
-      return res.status(400).json({ error: 'दुवैजनाको नाम आवश्यक छ।' });
-    }
-
-    const bLen = boyName.length;
-    const gLen = girlName.length;
-    const score = Math.floor(18 + ((bLen * 3 + gLen * 5) % 18)); // Score between 18 and 36
-
-    let grade = language === 'en' ? 'Good (उत्तम)' : 'उत्तम (Good)';
-    if (score >= 28) grade = language === 'en' ? 'Excellent (अति उत्तम)' : 'अति उत्तम (Excellent)';
-    else if (score >= 22) grade = language === 'en' ? 'Good (उत्तम)' : 'उत्तम (Good)';
-    else if (score >= 18) grade = language === 'en' ? 'Average (मध्यम)' : 'मध्यम (Average)';
-    else grade = language === 'en' ? 'Below Average (सामान्य)' : 'सामान्य (Below Average)';
-
-    return res.json({
-      totalPoints: score,
-      maxPoints: 36,
-      manglikBoy: (bLen % 2 === 0),
-      manglikGirl: (gLen % 3 === 0),
-      compatibilityGrade: grade,
-      gunaBreakdown: [
-        {
-          category: language === 'en' ? 'Varna (Work & Ego Compatibility)' : 'वर्ण (Varna - Work & Ego)',
-          maxPoints: 1,
-          obtainedPoints: 1,
-          description: language === 'en' ? 'Mutual respect and professional ego alignment is favorable.' : 'आत्मसम्मान र कार्यशैली समन्वय शुभ छ।'
-        },
-        {
-          category: language === 'en' ? 'Vashya (Mutual Attraction & Control)' : 'वश्य (Vashya - Mutual Attraction)',
-          maxPoints: 2,
-          obtainedPoints: 2,
-          description: language === 'en' ? 'Strong mutual attraction and sweet emotional harmony.' : 'आपसी आकर्षण र सम्बन्धमा मधुरता रहनेछ।'
-        },
-        {
-          category: language === 'en' ? 'Tara (Destiny & Health Compatibility)' : 'तारा (Tara - Longevity & Luck)',
-          maxPoints: 3,
-          obtainedPoints: Math.min(3, Math.floor(score / 10) + 1),
-          description: language === 'en' ? 'Favorable alignment for fortune and well-being.' : 'भाग्य र स्वास्थ्यको अनुकूलता।'
-        },
-        {
-          category: language === 'en' ? 'Yoni (Physical & Intimate Harmony)' : 'योनि (Yoni - Emotional Harmony)',
-          maxPoints: 4,
-          obtainedPoints: Math.min(4, Math.floor(score / 9) + 1),
-          description: language === 'en' ? 'Good affinity and emotional closeness between partners.' : 'भावना तथा अन्तरंग सम्बन्धमा समझदारी।'
-        },
-        {
-          category: language === 'en' ? 'Graha Maitri (Mental Friendship)' : 'ग्रह मैत्री (Maitri - Planetary Friendship)',
-          maxPoints: 5,
-          obtainedPoints: Math.min(5, Math.floor(score / 8) + 1),
-          description: language === 'en' ? 'Harmonious intellectual understanding and friendship.' : 'वैचारिक र मानसिक मेलमिलाप।'
-        },
-        {
-          category: language === 'en' ? 'Gana (Temperament Compatibility)' : 'गण (Gana - Temperament)',
-          maxPoints: 6,
-          obtainedPoints: Math.min(6, Math.floor(score / 7) + 2),
-          description: language === 'en' ? 'Balanced social temperament and behavioral compatibility.' : 'स्वभाव र व्यवहार सन्तुलित रहनेछ।'
-        },
-        {
-          category: language === 'en' ? 'Bhakoot (Prosperity & Lineage)' : 'भकूट (Bhakoot - Love & Prosperity)',
-          maxPoints: 7,
-          obtainedPoints: Math.min(7, Math.floor(score / 6) + 2),
-          description: language === 'en' ? 'High potential for growth, wealth, and family bliss.' : 'वंश वृद्धि र समृद्धि।'
-        },
-        {
-          category: language === 'en' ? 'Nadi (Genetics & Health Compatibility)' : 'नाडी (Nadi - Health & Genes)',
-          maxPoints: 8,
-          obtainedPoints: Math.min(8, Math.floor(score / 5) + 2),
-          description: language === 'en' ? 'Genetic compatibility and long, healthy life together.' : 'वंशानुगत स्वास्थ्य र दीर्घायु।'
-        },
-      ],
-      recommendations: [
-        language === 'en'
-          ? 'Chanting Navagraha mantras on Thursdays or Mondays prior to marriage is recommended.'
-          : 'विवाह अघि बिहीबार वा सोमबार नवग्रह मन्त्र जप गर्नु उत्तम हुनेछ।',
-        language === 'en'
-          ? 'Mutual trust, open dialogue, and elders’ blessings will ensure lasting marital joy.'
-          : 'आपसी समझदारी र अग्रजको आशीर्वादले दाम्पत्य जीवन सुखमय रहनेछ।',
-        language === 'en'
-          ? 'Observing Satyanarayan Pooja on full moon days invites auspicious energy.'
-          : 'प्रत्येक पूर्णिमामा सत्यनारायण भगवानको पूजा शुभ फलदायी हुनेछ।'
-      ]
-    });
-  } catch (err) {
-    return res.status(500).json({ error: 'गुण मिलान गणनामा त्रुटि।' });
   }
 });
 
@@ -1921,23 +1775,115 @@ app.post('/api/license/admin/reject-payment-request', (req, res) => {
 
 // Start Express Server & Mount Vite
 async function startServer() {
+  const httpServer = http.createServer(app);
+  let vite: ViteDevServer | undefined;
+
   if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+    app.use((req, res, next) => {
+      if (req.path === '/sw.js') {
+        return res.status(404).type('application/javascript').send('// no prod sw in dev');
+      }
+      if (req.method === 'HEAD' && req.path === '/dev-sw.js') {
+        return res.status(200).type('application/javascript').end();
+      }
+      return next();
+    });
+    vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: disableHmr ? false : { server: httpServer },
+        ...(disableHmr ? { ws: false as const } : {}),
+        allowedHosts: true,
+      },
       appType: 'spa',
     });
+    if (disableHmr) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const transformed = await vite?.transformRequest('/@vite/client');
+          if (transformed?.code) {
+            const safeCode = transformed.code.replace(
+              /const transport = normalizeModuleRunnerTransport\([\s\S]*?\n\);\n/,
+              'const transport = normalizeModuleRunnerTransport({ async connect() {}, async disconnect() {}, send() {} });\n'
+            );
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            return res.status(200).send(safeCode);
+          }
+        } catch (_err) {}
+        return next();
+      });
+    }
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    const distCandidates = [
+      path.join(process.cwd(), 'dist'),
+      ...(typeof __dirname !== 'undefined' ? [__dirname, path.resolve(__dirname, '..')] : []),
+    ];
+    const distPath =
+      distCandidates.find((dir) => fs.existsSync(path.join(dir, 'index.html'))) ||
+      path.join(process.cwd(), 'dist');
+
+    app.use(
+      express.static(distPath, {
+        setHeaders(res, filePath) {
+          const base = path.basename(filePath);
+          if (
+            base === 'sw.js' ||
+            base === 'index.html' ||
+            base === 'manifest.webmanifest' ||
+            /^workbox-.*\.js$/i.test(base)
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
+
     app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      const reqPath = req.path || '';
+      if (
+        reqPath.startsWith('/api/') ||
+        reqPath.startsWith('/assets/') ||
+        /\.[a-z0-9]{1,8}$/i.test(reqPath)
+      ) {
+        return res.status(404).end();
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      return res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🌸 Jyotish Pandit Shambhu Prasad Lamsal AI Server running on http://0.0.0.0:${PORT}`);
+  let shuttingDown = false;
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceExitTimer = setTimeout(() => process.exit(0), 1000);
+    forceExitTimer.unref();
+    Promise.resolve(vite?.close())
+      .catch(() => {})
+      .finally(() => {
+        httpServer.close(() => process.exit(0));
+      });
+  };
+
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
+
+  await new Promise<void>((resolve, reject) => {
+    httpServer.once('error', reject);
+    httpServer.listen(PORT, '0.0.0.0', () => {
+      httpServer.off('error', reject);
+      console.log(`🌸 Jyotish Pandit Shambhu Prasad Lamsal AI Server running on http://0.0.0.0:${PORT}`);
+      resolve();
+    });
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('❌ Failed to start server:', err);
+  process.exit(1);
+});

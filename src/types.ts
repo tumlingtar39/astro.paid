@@ -23,7 +23,10 @@ export interface KundaliInput {
   chartStyle?: 'north' | 'south';
   systemMode?: 'drik' | 'surya';
   calendarType?: 'AD' | 'BS';
+  rahuKetuVargaMode?: RahuKetuVargaMode;
 }
+
+export type RahuKetuVargaMode = 'parashari' | 'opposite';
 
 export interface DetailedPlanetPosition {
   id: string; // 'sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn', 'rahu', 'ketu', 'lagna'
@@ -158,6 +161,8 @@ export interface PanchangaDetail {
   tithiBhogyaGhatiPal?: string;
   tithiTransitionTime?: string;
   tithiTransitionGhatiPal?: string;
+  activeTithiTransitionTime?: string;
+  activeTithiEndsToday?: boolean;
   dayTithiNe?: string;
   birthTithiNe?: string;
   pakshaNe: string;
@@ -509,9 +514,33 @@ export interface NumerologyResult {
   yearPrediction: string;
 }
 
+export type VastuDirectionCode = 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' | 'N' | 'Center';
+
+export type VastuRoomType =
+  | 'entrance'
+  | 'pooja'
+  | 'kitchen'
+  | 'bedroom'
+  | 'guest_room'
+  | 'study'
+  | 'living'
+  | 'dining'
+  | 'toilet'
+  | 'bathroom'
+  | 'septic_tank'
+  | 'underground_tank'
+  | 'overhead_tank'
+  | 'staircase'
+  | 'locker'
+  | 'store'
+  | 'parking'
+  | 'kids_room'
+  | 'balcony'
+  | 'garden';
+
 export interface VastuRoomInput {
-  roomType: 'entrance' | 'kitchen' | 'bedroom' | 'pooja' | 'bathroom' | 'living' | 'locker' | 'study';
-  direction: 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' | 'N' | 'Center';
+  roomType: VastuRoomType;
+  direction: VastuDirectionCode;
 }
 
 export interface VastuAnalysisResult {
@@ -520,8 +549,13 @@ export interface VastuAnalysisResult {
   description: string;
   doshaName?: string;
   remedies: string[];
+  enhancementTips?: string[];
   element: string;
   idealDirections: string[];
+  idealDirectionCodes?: VastuDirectionCode[];
+  neutralDirectionCodes?: VastuDirectionCode[];
+  badDirectionCodes?: VastuDirectionCode[];
+  vastuPrinciple?: string;
 }
 
 export interface DoshaQuizAnswer {
@@ -690,6 +724,8 @@ export interface KundaliMilanResult {
     nakshatraEn: string;
     pad: number;
     rashiLordNe: string;
+    lagnaNe?: string;
+    lagnaEn?: string;
   };
   girlInfo: {
     name: string;
@@ -699,6 +735,8 @@ export interface KundaliMilanResult {
     nakshatraEn: string;
     pad: number;
     rashiLordNe: string;
+    lagnaNe?: string;
+    lagnaEn?: string;
   };
   kootas: MilanKootDetail[];
   bhakootRelation: BhakootRelation;

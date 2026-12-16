@@ -1,0 +1,16 @@
+node_modules/
+build/
+dist/
+dev-dist/
+.vercel/
+.aistudio/
+.dasham2_work/
+.saptam_work/
+app.py
+payment_requests_store.json
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+public/assets/aistudio/

@@ -9,6 +9,8 @@ import {
   WorldCountryData
 } from '../utils/worldCountryAstroEngine';
 import { BirthDetailsForm } from './kundali/BirthDetailsForm';
+import { getNavagrahaMantraByNameNe } from '../data/navagrahaMantras';
+import { toDevanagariDigits } from '../utils/panchang';
 import {
   Calendar,
   Sparkles,
@@ -1416,13 +1418,24 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="p-4 bg-amber-900/20 border border-amber-800/50 rounded-xl space-y-2">
                 <h4 className="font-serif font-bold text-sm text-amber-100">
-                  दशा स्वामी {prediction.dashaInfo.mahadashaNe} को वैदिक बीज मन्त्र:
+                  दशा स्वामी {prediction.dashaInfo.mahadashaNe} को तान्त्रिक एवं वैदिक मन्त्र:
                 </h4>
                 <p className="text-amber-200/90 leading-relaxed">
-                  दशाको शुभ फल वृद्धिका लागि नित्य बिहान १०८ पटक जप गर्नुहोस्:
+                  शास्त्रीय जप संख्या:{' '}
+                  <strong className="text-amber-300">
+                    {toDevanagariDigits(getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountMool.toLocaleString('en-IN'))}
+                  </strong>{' '}
+                  (कलियुग ४ गुणा:{' '}
+                  <strong className="text-amber-300">
+                    {toDevanagariDigits(getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountKaliyuga.toLocaleString('en-IN'))}
+                  </strong>
+                  )
                 </p>
                 <div className="text-xs text-amber-300 font-mono bg-black/70 p-2.5 rounded-lg border border-amber-700/50">
-                  ॐ ह्रां ह्रीं ह्रौं सः {prediction.dashaInfo.mahadashaNe === 'सूर्य' ? 'सूर्याय' : prediction.dashaInfo.mahadashaNe === 'चन्द्रमा' ? 'चन्द्रमसे' : prediction.dashaInfo.mahadashaNe === 'मंगल' ? 'भौमाय' : prediction.dashaInfo.mahadashaNe === 'बुध' ? 'बुधाय' : prediction.dashaInfo.mahadashaNe === 'बृहस्पति' ? 'गुरवे' : prediction.dashaInfo.mahadashaNe === 'शुक्र' ? 'शुक्राय' : prediction.dashaInfo.mahadashaNe === 'शनि' ? 'शनैश्चराय' : prediction.dashaInfo.mahadashaNe === 'राहु' ? 'राहवे' : 'केतवे'} नमः
+                  {getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).tantrikMantra}
+                </div>
+                <div className="text-[11px] text-amber-200/85 font-serif bg-black/40 p-2 rounded border border-amber-800/40">
+                  वैदिक: {getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).vaidikMantra}
                 </div>
               </div>
 
@@ -1431,10 +1444,17 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
                   अन्तर्दशा स्वामी {prediction.dashaInfo.antardashaNe} को जप तथा शान्ति:
                 </h4>
                 <p className="text-amber-200/90 leading-relaxed">
-                  अन्तर्दशा कालमा कार्यसिद्धि र विघ्न निवारणका लागि:
+                  जप संख्या:{' '}
+                  <strong className="text-amber-300">
+                    {toDevanagariDigits(getNavagrahaMantraByNameNe(prediction.dashaInfo.antardashaNe).japaCountMool.toLocaleString('en-IN'))}
+                  </strong>{' '}
+                  • वार: {getNavagrahaMantraByNameNe(prediction.dashaInfo.antardashaNe).lordDayNe}
                 </p>
                 <div className="text-xs text-amber-300 font-mono bg-black/70 p-2.5 rounded-lg border border-amber-700/50">
-                  ॐ {prediction.dashaInfo.antardashaNe === 'सूर्य' ? 'घृणिः सूर्याय' : prediction.dashaInfo.antardashaNe === 'चन्द्रमा' ? 'सों सोमाय' : prediction.dashaInfo.antardashaNe === 'मंगल' ? 'क्रौं भौमाय' : prediction.dashaInfo.antardashaNe === 'बुध' ? 'बुं बुधाय' : prediction.dashaInfo.antardashaNe === 'बृहस्पति' ? 'बृं बृहस्पतये' : prediction.dashaInfo.antardashaNe === 'शुक्र' ? 'शुं शुक्राय' : prediction.dashaInfo.antardashaNe === 'शनि' ? 'शं शनैश्चराय' : prediction.dashaInfo.antardashaNe === 'राहु' ? 'रां राहवे' : 'कें केतवे'} नमः
+                  {getNavagrahaMantraByNameNe(prediction.dashaInfo.antardashaNe).tantrikMantra}
+                </div>
+                <div className="text-[11px] text-amber-200/85 font-mono bg-black/40 p-2 rounded border border-amber-800/40">
+                  लघु बीज: {getNavagrahaMantraByNameNe(prediction.dashaInfo.antardashaNe).beejLaghupadMantra}
                 </div>
               </div>
             </div>

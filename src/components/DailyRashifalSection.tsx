@@ -1,12 +1,16 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   getLiveDailyRashifal,
   convertADtoBS,
   getAstronomicalPanchang,
   PanchangDetail,
-  LOCATION_CONFIGS,
-  toDevanagariDigits
+  toDevanagariDigits,
+  detectBrowserTimezoneSync,
+  NEPAL_STD_TZ_HOURS,
 } from '../utils/panchang';
+import { DistrictLocationSelect, AutoTimezoneSyncPayload } from './common/DistrictLocationSelect';
+import { NstSyncPanel } from './common/NstSyncPanel';
+import { SankalpaGenerator } from './common/SankalpaGenerator';
 import { Language, RashifalItem } from '../types';
 import {
   Calendar,
@@ -24,7 +28,6 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  MapPin,
   CheckCircle2,
   ShieldAlert,
   Compass,
@@ -33,14 +36,15 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
-  LayoutGrid
+  LayoutGrid,
+  ScrollText
 } from 'lucide-react';
 
 interface DailyRashifalSectionProps {
   lang: Language;
 }
 
-export type PanchangSubMenu = 'panchang' | 'muhurat' | 'sait' | 'rashifal';
+export type PanchangSubMenu = 'panchang' | 'muhurat' | 'sait' | 'sankalpa' | 'rashifal';
 
 // Vedic Choghadiya sequence calculation
 interface ChoghadiyaItem {
@@ -125,9 +129,39 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
   // Active Ceremony in Sait Sub-menu: default to null so initially only ceremony grid is visible
   const [activeCeremony, setActiveCeremony] = useState<string | null>(null);
 
-  // Shared date & location state
+
+  // Shared date, location & international timezone sync state
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedLocation, setSelectedLocation] = useState<string>('Kathmandu');
+  const [customTzHours, setCustomTzHours] = useState<number | null>(null);
+  const [detectedIanaTz, setDetectedIanaTz] = useState<string | null>(null);
+
+  // Auto-sync user's browser timezone with Nepal Standard Time on initial load
+  useEffect(() => {
+    const sync = detectBrowserTimezoneSync(new Date());
+    setDetectedIanaTz(sync.ianaTimeZone);
+    if (Math.abs(sync.tzHours - NEPAL_STD_TZ_HOURS) > 0.05) {
+      setSelectedLocation(sync.locationKey);
+      setCustomTzHours(sync.tzHours);
+    }
+  }, []);
+
+  const handleLocationChange = useCallback((nextLoc: string) => {
+    setSelectedLocation(nextLoc);
+    setCustomTzHours(null);
+  }, []);
+
+  const handleAutoSync = useCallback((payload?: AutoTimezoneSyncPayload) => {
+    const sync = payload || detectBrowserTimezoneSync(new Date());
+    setSelectedLocation(sync.locationKey);
+    setCustomTzHours(sync.tzHours);
+    setDetectedIanaTz(sync.ianaTimeZone);
+  }, []);
+
+  const handleResetToNepal = useCallback(() => {
+    setSelectedLocation('Kathmandu');
+    setCustomTzHours(null);
+  }, []);
 
   // Rashifal specific states
   const [activeRashifalTab, setActiveRashifalTab] = useState<'daily' | 'weekly' | 'monthly' | 'yearly'>('daily');
@@ -138,10 +172,10 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
   const [aiPredictionText, setAiPredictionText] = useState<string>('');
   const [isAiLoading, setIsAiLoading] = useState<boolean>(false);
 
-  // Panchang calculations for selected date & location
+  // Panchang calculations for selected date, location & timezone
   const p: PanchangDetail = useMemo(() => {
-    return getAstronomicalPanchang(selectedDate, selectedLocation);
-  }, [selectedDate, selectedLocation]);
+    return getAstronomicalPanchang(selectedDate, selectedLocation, customTzHours ?? undefined);
+  }, [selectedDate, selectedLocation, customTzHours]);
 
   // Dynamic Astrological Calculations for Ceremonies (Shiva Vasa, Agni Vasa, etc.)
   const ceremonyCalc = useMemo(() => {
@@ -231,10 +265,47 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
     );
   }, [currentDataset, searchTerm]);
 
-  // AI Rashifal fetch
+  // AI Rashifal fetch with persistent per-session cache & clean offline calculated reading fallback
   const handleFetchAiRashifal = async (item: RashifalItem) => {
     setAiModalRashi(item);
+    const cacheKey = `jyotish_ai_rashifal_${item.englishName}_${activeRashifalTab}_${lang}_${dateStrAd}`;
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = window.sessionStorage.getItem(cacheKey) || window.localStorage.getItem(cacheKey);
+        if (cached) {
+          setAiPredictionText(cached);
+          setIsAiLoading(false);
+          return;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     setAiPredictionText('');
+
+    const saveAiCache = (text: string) => {
+      if (!text || typeof window === 'undefined') return;
+      try {
+        window.sessionStorage.setItem(cacheKey, text);
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    const buildOfflineReading = () =>
+      lang === 'en'
+        ? `Om Namah Shivaya! (${item.englishName} — ${bsInfo.formatted})\n\n1. General Overview:\n${item.prediction}\n\n2. Career & Wealth:\n${item.career || 'Steady progress through focused effort.'} ${item.finance || ''}\n\n3. Relationships & Health:\n${item.love || ''} ${item.health || ''}\n\n4. Remedy & Auspicious Details:\nLucky Number: ${item.luckyNumber} | Lucky Color: ${item.luckyColor}\n${item.remedy || 'Remember your Ishta Devata.'}`
+        : `ॐ नमः शिवाय! (${item.rashi} राशी — ${bsInfo.formatted})\n\n१. समग्र फल:\n${item.prediction}\n\n२. कार्यक्षेत्र तथा आर्थिक पक्ष:\n${item.career || 'परिश्रमअनुसार सफलता मिल्नेछ।'} ${item.finance || ''}\n\n३. पारिवारिक तथा स्वास्थ्य स्थिति:\n${item.love || ''} ${item.health || ''}\n\n४. शुभ अंक, रंग तथा उपाय:\nशुभ अंक: ${toDevanagariDigits(item.luckyNumber)} | शुभ रंग: ${item.luckyColor}\n${item.remedy || 'नित्य इष्टदेवको स्मरण गर्नुहोला।'}`;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const offlineText = buildOfflineReading();
+      saveAiCache(offlineText);
+      setAiPredictionText(offlineText);
+      setIsAiLoading(false);
+      return;
+    }
+
     setIsAiLoading(true);
 
     try {
@@ -251,21 +322,18 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
 
       const data = await res.json();
       if (res.ok && data.predictionText) {
+        saveAiCache(data.predictionText);
         setAiPredictionText(data.predictionText);
       } else {
-        setAiPredictionText(
-          lang === 'en'
-            ? `Om Namah Shivaya! For ${item.englishName} (${item.rashi}), this date (${selectedDate.toDateString()}) brings favorable progress and positive planetary energy. Praying to your Ishta Devata will help remove hurdles.`
-            : `ॐ नमः शिवाय! ${item.rashi} राशीका लागि यो मिति (${bsInfo.formatted}) मा शुभ र फलदायी समय रहनेछ। नित्य इष्टदेवको आराधना गर्दा रोकिएका काम बन्नेछन्।`
-        );
+        const offlineText = buildOfflineReading();
+        saveAiCache(offlineText);
+        setAiPredictionText(offlineText);
       }
     } catch (err) {
       console.error(err);
-      setAiPredictionText(
-        lang === 'en'
-          ? `Om Namah Shivaya! For ${item.englishName} (${item.rashi}), this period brings divine positivity and auspicious opportunities.`
-          : `ॐ नमः शिवाय! ${item.rashi} राशीका लागि यो मितिमा सकारात्मक ऊर्जा र अवसर प्राप्त हुनेछ।`
-      );
+      const offlineText = buildOfflineReading();
+      saveAiCache(offlineText);
+      setAiPredictionText(offlineText);
     } finally {
       setIsAiLoading(false);
     }
@@ -372,6 +440,17 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
       color: 'from-amber-500 to-rose-600',
     },
     {
+      id: 'sankalpa' as PanchangSubMenu,
+      titleNe: 'संकल्प',
+      titleEn: 'Sankalpa',
+      icon: ScrollText,
+      badgeNe: 'बृहत् वैदिक',
+      badgeEn: 'Live Sankalpa',
+      descNe: 'पञ्चाङ्ग, देश–काल, गोत्र र कर्म अनुसार स्वचालित संकल्प',
+      descEn: 'Auto-populated Vedic Brihat & Nitya Sankalpa',
+      color: 'from-red-600 to-amber-600',
+    },
+    {
       id: 'rashifal' as PanchangSubMenu,
       titleNe: 'राशिफल',
       titleEn: 'Rashifal',
@@ -410,9 +489,14 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
               <div className="flex items-center justify-center sm:justify-end gap-1.5 text-xs text-amber-200">
                 <span>संवत्सर:</span>
                 <strong className="text-amber-300 bg-amber-950/70 px-2 py-0.5 rounded border border-amber-600/50">
-                  रौद्र (Raudra)
+                  {p.samvatsara}
                 </strong>
               </div>
+              {p.nstSync.isAbroad && (
+                <span className="text-[10px] text-emerald-300 block">
+                  🌐 {p.locationNameNe} ({p.nstSync.localUtcLabel}) ↔ NST +०५:४५
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -477,24 +561,13 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
             />
           </div>
 
-          <div className="flex items-center gap-1.5 bg-amber-900/60 border border-amber-700/60 rounded-xl px-2.5 py-1.5 shadow-inner">
-            <MapPin className="w-3.5 h-3.5 text-amber-400" />
-            <select
-              value={selectedLocation}
-              onChange={(e) => setSelectedLocation(e.target.value)}
-              className="bg-transparent text-amber-100 text-xs focus:outline-none cursor-pointer"
-            >
-              <option value="Sankhuwasabha" className="bg-amber-950 text-amber-100">संखुवासभा ( खाँदबारी/तुमलिङटार )</option>
-              <option value="Kathmandu" className="bg-amber-950 text-amber-100">काठमाडौँ ( Kathmandu )</option>
-              <option value="Pokhara" className="bg-amber-950 text-amber-100">पोखरा ( Pokhara )</option>
-              <option value="Biratnagar" className="bg-amber-950 text-amber-100">विराटनगर ( Biratnagar )</option>
-              <option value="Chitwan" className="bg-amber-950 text-amber-100">चितवन ( Chitwan )</option>
-              <option value="Janakpur" className="bg-amber-950 text-amber-100">जनकपुर ( Janakpur )</option>
-              <option value="Butwal" className="bg-amber-950 text-amber-100">बुटवल ( Butwal )</option>
-              <option value="Surkhet" className="bg-amber-950 text-amber-100">सुर्खेत ( Surkhet )</option>
-              <option value="Dhangadhi" className="bg-amber-950 text-amber-100">धनगढी ( Dhangadhi )</option>
-            </select>
-          </div>
+          <DistrictLocationSelect
+            value={selectedLocation}
+            onChange={handleLocationChange}
+            lang={lang}
+            customTzHours={customTzHours}
+            onAutoSync={handleAutoSync}
+          />
         </div>
       </div>
     )}
@@ -516,8 +589,8 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
             </span>
           </div>
 
-          {/* 4-Card Responsive Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
+          {/* 5-Card Responsive Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
             {subMenuItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -656,40 +729,84 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
               </div>
             </div>
 
-            {/* 5 Limbs of Panchanga Grid */}
+            {/* Samvatsara + 5 Limbs of Panchanga Grid */}
             <div className="space-y-3">
               <h3 className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                 <Star className="w-4 h-4 text-amber-400" />
-                <span>पञ्चाङ्गका ५ अङ्गहरू (The 5 Limbs of Vedic Time):</span>
+                <span>
+                  {lang === 'ne'
+                    ? 'पञ्चाङ्ग र संवत्सर विवरण (संवत्सर, तिथि, वार, नक्षत्र, योग, करण):'
+                    : 'Samvatsara & 5 Limbs of Panchanga (Tithi, Vara, Nakshatra, Yoga, Karana):'}
+                </span>
               </h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                {/* Tithi */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                {/* 1. Samvatsara */}
                 <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
-                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">१. तिथि (Tithi)</span>
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    १. संवत्सर (Samvatsara)
+                  </span>
+                  <p className="font-bold text-amber-100 text-sm">{p.samvatsara}</p>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    सौर मास: {p.solarMasa} • शाके {p.shakaSamvat}
+                  </span>
+                </div>
+
+                {/* 2. Tithi */}
+                <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    २. तिथि (Tithi)
+                  </span>
                   <p className="font-bold text-amber-100 text-sm">{p.tithi}</p>
-                  <span className="text-[10px] text-amber-300/80 block">समाप्ति: {p.tithiEndApprox}</span>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    {p.paksha} • समाप्ति: {p.tithiEndApprox}
+                  </span>
                 </div>
 
-                {/* Nakshatra */}
+                {/* 3. Vara */}
                 <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
-                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">२. नक्षत्र (Nakshatra)</span>
-                  <p className="font-bold text-amber-100 text-sm">{p.nakshatra} (पद {p.nakshatraPad})</p>
-                  <span className="text-[10px] text-amber-300/80 block">समाप्ति: {p.nakshatraEndApprox}</span>
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    ३. वार (Vara)
+                  </span>
+                  <p className="font-bold text-amber-100 text-sm">{p.varaNe}</p>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    {p.dayNameEn} • {p.bsDateStr}
+                  </span>
                 </div>
 
-                {/* Yoga */}
+                {/* 4. Nakshatra */}
                 <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
-                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">३. योग (Yoga)</span>
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    ४. नक्षत्र (Nakshatra)
+                  </span>
+                  <p className="font-bold text-amber-100 text-sm">
+                    {p.nakshatra} (पद {toDevanagariDigits(p.nakshatraPad)})
+                  </p>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    समाप्ति: {p.nakshatraEndApprox}
+                  </span>
+                </div>
+
+                {/* 5. Yoga */}
+                <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    ५. योग (Yoga)
+                  </span>
                   <p className="font-bold text-amber-100 text-sm">{p.yoga}</p>
-                  <span className="text-[10px] text-amber-300/80 block">विशिष्ट वैदिक योग</span>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    चन्द्र मास: {p.chandraMasa}
+                  </span>
                 </div>
 
-                {/* Karana */}
+                {/* 6. Karana */}
                 <div className="bg-amber-900/40 p-3.5 rounded-xl border border-amber-700/50 space-y-1 hover:border-amber-500/80 transition-all">
-                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">४. करण (Karana)</span>
+                  <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wide block">
+                    ६. करण (Karana)
+                  </span>
                   <p className="font-bold text-amber-100 text-sm">{p.karana}</p>
-                  <span className="text-[10px] text-amber-300/80 block">आधा तिथिको करण</span>
+                  <span className="text-[10px] text-amber-300/80 block">
+                    {p.ayana} • {p.ritu}
+                  </span>
                 </div>
               </div>
             </div>
@@ -719,12 +836,89 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
                   <strong className="text-amber-100">{p.moonset}</strong>
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-800/40 text-amber-200">
-                <span>☀️ सूर्य राशि: <strong className="text-amber-300">{p.sunSign}</strong></span>
-                <span>🌕 चन्द्र राशि: <strong className="text-amber-300">{p.moonSign}</strong></span>
+            {/* Planetary Rashi / Gochar (Sun, Moon, Guru & All 9 Grahas) */}
+            <div className="bg-amber-950/80 p-4 rounded-xl border border-amber-700/70 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <h3 className="text-xs font-bold text-amber-300 font-serif flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <span>
+                    {lang === 'ne'
+                      ? 'आजको ग्रह गोचर — बसेको राशि (सूर्य, चन्द्र, गुरु र नवग्रह)'
+                      : 'Planetary Transits — Occupied Rashi (Sun, Moon, Jupiter & Navagraha)'}
+                  </span>
+                </h3>
+                <span className="text-[10px] text-amber-400/90 font-medium">
+                  लाहिरी अयनांश (निरयण सिद्धान्त)
+                </span>
+              </div>
+
+              {/* Primary 3: Sun, Moon, Guru */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                {p.planetaryTransits
+                  .filter((tr) => tr.isHighlight)
+                  .map((tr) => (
+                    <div
+                      key={tr.id}
+                      className="bg-amber-900/50 p-3.5 rounded-xl border border-amber-600/60 space-y-1"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                          <span>{tr.symbol}</span>
+                          <span>{tr.nameNe} बसेको राशि</span>
+                        </span>
+                        {tr.isRetrograde && (
+                          <span className="text-[10px] font-bold text-rose-300 bg-rose-950/70 px-1.5 py-0.5 rounded border border-rose-700/60">
+                            वक्री
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-bold text-amber-100">
+                        {tr.rashiNe} ({tr.rashiEn})
+                      </p>
+                      <p className="text-[10px] text-amber-300/80">
+                        {tr.degreeStr} • {tr.nakshatraNe} ({toDevanagariDigits(tr.nakshatraPad)} पाद)
+                      </p>
+                    </div>
+                  ))}
+              </div>
+
+              {/* Remaining 6 Grahas: Mangal, Budha, Shukra, Shani, Rahu, Ketu */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+                {p.planetaryTransits
+                  .filter((tr) => !tr.isHighlight)
+                  .map((tr) => (
+                    <div
+                      key={tr.id}
+                      className="bg-amber-900/30 p-2.5 rounded-lg border border-amber-800/50 space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-amber-400">
+                          {tr.symbol} {tr.nameNe}
+                        </span>
+                        {tr.isRetrograde && (
+                          <span className="text-[9px] font-bold text-rose-300">वक्री</span>
+                        )}
+                      </div>
+                      <p className="font-bold text-amber-100 text-xs">{tr.rashiNe}</p>
+                      <p className="text-[10px] text-amber-300/80 truncate" title={`${tr.degreeStr} • ${tr.nakshatraNe}`}>
+                        {tr.degreeStr} • {tr.nakshatraNe}
+                      </p>
+                    </div>
+                  ))}
               </div>
             </div>
+
+            {/* International Timezone <-> Nepal Standard Time Sync Panel */}
+            <NstSyncPanel
+              p={p}
+              selectedDate={selectedDate}
+              lang={lang}
+              detectedIanaTz={detectedIanaTz}
+              onAutoSync={() => handleAutoSync()}
+              onResetToNepal={handleResetToNepal}
+            />
 
             {/* Special Notice / Event Box */}
             <div className="bg-gradient-to-r from-amber-900/50 via-amber-800/40 to-amber-900/50 p-4 rounded-xl border border-amber-600/50 space-y-2 text-xs">
@@ -2085,6 +2279,22 @@ export const DailyRashifalSection: React.FC<DailyRashifalSectionProps> = ({ lang
           </div>
         );
       })()}
+
+      {/* -------------------------------------------------------------- */}
+      {/* SUB-MENU 5: वैदिक बृहत् संकल्प (Live Panchang Synced Sankalpa) */}
+      {/* -------------------------------------------------------------- */}
+      {activeSubMenu === 'sankalpa' && (
+        <div className="space-y-4 animate-fadeIn">
+          <SankalpaGenerator
+            lang={lang}
+            panchang={p}
+            selectedDate={selectedDate}
+            locationKey={selectedLocation}
+            customTzHours={customTzHours ?? undefined}
+            onLocationChange={handleLocationChange}
+          />
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* 7. AI LIVE RASHIFAL MODAL */}

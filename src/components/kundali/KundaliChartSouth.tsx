@@ -1,8 +1,7 @@
 import React from 'react';
 import { DetailedPlanetPosition, Language } from '../../types';
 import { isPlanetActive, toNepaliDigits } from './KundaliChartNorth';
-import { useAccessibility } from '../../context/AccessibilityContext';
-import { useTheme } from '../../context/ThemeContext';
+import { useAccessibility, useTheme } from '../../context/AppSettingsContext';
 
 interface KundaliChartSouthProps {
   planetPositions: DetailedPlanetPosition[];

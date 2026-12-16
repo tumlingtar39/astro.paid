@@ -7,7 +7,9 @@ import {
   Sparkles,
   Layers
 } from 'lucide-react';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { useAccessibility } from '../../context/AppSettingsContext';
+import { getYoginiMantraByNameNe } from '../../data/navagrahaMantras';
+import { toDevanagariDigits } from '../../utils/panchang';
 
 interface DashaDashboardProps {
   dashaHierarchy: DashaPeriod[]; // Vimshottari (120 yrs)
@@ -966,6 +968,37 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
             </tbody>
           </table>
         </div>
+
+        {(() => {
+          const activeYog = yoginiList.find((y) => y.isActive) || yoginiList[0];
+          if (!activeYog) return null;
+          const mantraSpec = getYoginiMantraByNameNe(activeYog.nameNe);
+          return (
+            <div className="p-3.5 sm:p-4 bg-amber-950/85 border-t border-amber-800/70 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-serif font-bold text-amber-200 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>
+                    {lang === 'ne'
+                      ? `सक्रिय ${mantraSpec.nameNe} दशा शान्ति मन्त्र (${mantraSpec.rulerNe} स्वामी):`
+                      : `Active ${mantraSpec.nameEn} Mantra (${mantraSpec.rulerEn}):`}
+                  </span>
+                </span>
+                <span className="text-[11px] text-amber-300 font-semibold">
+                  {lang === 'ne'
+                    ? `जप संख्या: ${toDevanagariDigits(mantraSpec.japaCountMool.toLocaleString('en-IN'))} (कलियुग: ${toDevanagariDigits(mantraSpec.japaCountKaliyuga.toLocaleString('en-IN'))})`
+                    : `Japa: ${mantraSpec.japaCountMool.toLocaleString()} (Kaliyuga 4x: ${mantraSpec.japaCountKaliyuga.toLocaleString()})`}
+                </span>
+              </div>
+              <div className="bg-black/60 border border-amber-700/50 rounded-lg p-2.5 text-amber-200 font-serif font-bold">
+                {mantraSpec.beejMantra}
+              </div>
+              <p className="text-[11px] text-amber-300/85 leading-relaxed">
+                {mantraSpec.dhyanaShloka} • <span className="text-amber-200">{mantraSpec.danaRemedyNe}</span>
+              </p>
+            </div>
+          );
+        })()}
       </div>
     );
   };

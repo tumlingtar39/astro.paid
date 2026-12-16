@@ -1,5 +1,4 @@
 import { RashifalItem, PanchangData } from '../types';
-
 export const PANDIT_INFO = {
   nameNe: "ज्योतिष युवा पण्डित शम्भु प्रसाद लम्साल (Binay)",
   nameEn: "Youth Astrologer Pandit Shambhu Prasad Lamsal (Binay)",

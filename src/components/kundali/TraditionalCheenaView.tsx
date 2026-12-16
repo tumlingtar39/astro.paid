@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { KundaliResult, KundaliInput, Language } from '../../types';
 import { PANDIT_INFO } from '../../data/astrologyData';
-import { Printer, Copy, Check, FileText, Sparkles, Download, Edit3, Layers, Filter, Clock, Calendar, Table, Crown, Star, Award, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Printer, Copy, Check, FileText, Sparkles, Download, Edit3, Layers, Filter, Clock, Calendar, Table, Crown, Star, Award, ShieldCheck, CheckCircle2, AlertCircle, HelpCircle } from 'lucide-react';
 import { KundaliChartNorth } from './KundaliChartNorth';
-import { RASHI_NAMES, calculateVimshottariDasha, calculateTribhagiDasha, calculateYoginiDasha, detectYogas, convertYearsToVedicYM, formatVedicYM } from '../../utils/kundaliEngine';
+import { RASHI_NAMES, calculateDivisionalCharts, calculateVimshottariDasha, calculateTribhagiDasha, calculateYoginiDasha, detectYogas, convertYearsToVedicYM, formatVedicYM } from '../../utils/kundaliEngine';
+import { useAccessibility } from '../../context/AppSettingsContext';
+import { RahuKetuExplanationModal } from './RahuKetuExplanationModal';
 import { convertADToBS } from '../../utils/nepaliCalendar';
 
 // Helper: Convert digits 0-9 to Devanagari ०-९
@@ -274,12 +276,14 @@ export const TraditionalCheenaView: React.FC<TraditionalCheenaViewProps> = ({
   const [viewMode, setViewMode] = useState<'all' | 'primary'>('all');
   const [dashaTab, setDashaTab] = useState<'all' | 'vimshottari' | 'tribhagi' | 'yogini'>('all');
   const [yogaFilterTab, setYogaFilterTab] = useState<'all' | 'present' | 'raj' | 'dhana'>('all');
+  const { rahuKetuVargaMode, setRahuKetuVargaMode } = useAccessibility();
+  const [showRahuKetuModal, setShowRahuKetuModal] = useState<boolean>(false);
 
   // Additional classical traditional fields with smart defaults
   const [gotra, setGotra] = useState('कश्यप (Kashyap)');
   const [fatherName, setFatherName] = useState('हरिप्रसाद शर्मा (Hari Prasad Sharma)');
   const [motherName, setMotherName] = useState('गंगादेवी शर्मा (Ganga Devi Sharma)');
-  const [authorName, setAuthorName] = useState('ज्योतिष युवा पण्डित शम्भु प्रसाद लम्साल (Binay)');
+  const [authorName, setAuthorName] = useState('ज्योतिष पण्डित शम्भु प्रसाद लम्साल');
   const [authorLocation, setAuthorLocation] = useState('काठमाडौँ, नेपाल (Kathmandu, Nepal)');
   const [authorPhone, setAuthorPhone] = useState('9863991384 / 9805674119');
 
@@ -341,7 +345,14 @@ export const TraditionalCheenaView: React.FC<TraditionalCheenaViewProps> = ({
   const lagnaPlanet = planets.find((p) => p.id === 'lagna');
   const lagnaSignIdx = lagnaPlanet ? lagnaPlanet.rashiIndex : 0;
 
-  const d1Chart = result.divisionalCharts?.find((c) => c.code === 'D1');
+  const divisionalChartsToUse = useMemo(() => {
+    if (planets && planets.length > 0) {
+      return calculateDivisionalCharts(planets, rahuKetuVargaMode);
+    }
+    return result.divisionalCharts || [];
+  }, [planets, rahuKetuVargaMode, result.divisionalCharts]);
+
+  const d1Chart = divisionalChartsToUse.find((c) => c.code === 'D1') || result.divisionalCharts?.find((c) => c.code === 'D1');
   const d1Houses = d1Chart
     ? d1Chart.houses.map((h) => ({
         house: h.houseNum,
@@ -375,7 +386,7 @@ export const TraditionalCheenaView: React.FC<TraditionalCheenaViewProps> = ({
     };
   });
 
-  const d9Chart = result.divisionalCharts?.find((c) => c.code === 'D9');
+  const d9Chart = divisionalChartsToUse.find((c) => c.code === 'D9') || result.divisionalCharts?.find((c) => c.code === 'D9');
   const d9Houses = d9Chart
     ? d9Chart.houses.map((h) => ({
         house: h.houseNum,
@@ -427,7 +438,7 @@ export const TraditionalCheenaView: React.FC<TraditionalCheenaViewProps> = ({
       lagnaSignIndex: d9Chart?.houses[0]?.signIndex ?? 0
     },
     ...remainingCodes.map((code, idx) => {
-      const chartData = result.divisionalCharts?.find((c) => c.code === code);
+      const chartData = divisionalChartsToUse.find((c) => c.code === code) || result.divisionalCharts?.find((c) => c.code === code);
       return {
         code,
         titleNe: `${idx + 4}. ${chartData?.nameNe || code}`,
@@ -989,30 +1000,72 @@ ${av.namakshar} काराक्षरस्य ${av.yoni} योनिः ${a
                 </p>
               </div>
 
-              {/* View filter toggle */}
-              <div className="flex items-center gap-1.5 bg-amber-200/80 p-1 rounded-xl border border-amber-400 print:hidden">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    viewMode === 'all'
-                      ? 'bg-amber-800 text-amber-50 shadow'
-                      : 'text-amber-900 hover:bg-amber-300/50'
-                  }`}
-                >
-                  {lang === 'en' ? '📋 All 17 Charts' : '📋 सबै १७ कुण्डलीहरू'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('primary')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    viewMode === 'primary'
-                      ? 'bg-amber-800 text-amber-50 shadow'
-                      : 'text-amber-900 hover:bg-amber-300/50'
-                  }`}
-                >
-                  {lang === 'en' ? '🌟 Primary 3 (Lagna, Moon, Navamsha)' : '🌟 मुख्य ३ (लग्न, राशि, नवमांश)'}
-                </button>
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                {/* Rahu-Ketu Varga Mode Toggle & Info */}
+                <div className="flex items-center gap-1 bg-amber-200/90 p-1 rounded-xl border border-amber-400 text-xs shadow-sm">
+                  <span className="text-[10px] text-amber-950 font-bold px-1 uppercase font-mono">
+                    {lang === 'en' ? 'Rahu-Ketu:' : 'राहु-केतु:'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRahuKetuVargaMode('parashari')}
+                    title={lang === 'en' ? 'BPHS / Jagannatha Hora Standard (D2, D20, D24, D30 conjoined)' : 'BPHS / जगन्नाथ होरा मानक (D2, D20, D24, D30 मा एकै ठाउँ)'}
+                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      rahuKetuVargaMode === 'parashari'
+                        ? 'bg-amber-800 text-amber-50 shadow'
+                        : 'text-amber-950 hover:bg-amber-300/60'
+                    }`}
+                  >
+                    {lang === 'en' ? 'Parashari' : 'शास्त्रीय'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRahuKetuVargaMode('opposite')}
+                    title={lang === 'en' ? 'Opposite in 7th house in all vargas' : 'सबै वर्ग कुण्डलीमा केतु राहुको ठीक सातौं भावमा'}
+                    className={`px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      rahuKetuVargaMode === 'opposite'
+                        ? 'bg-amber-800 text-amber-50 shadow'
+                        : 'text-amber-950 hover:bg-amber-300/60'
+                    }`}
+                  >
+                    {lang === 'en' ? '7th House' : 'आमने-सामने'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowRahuKetuModal(true)}
+                    className="p-1 rounded-lg text-amber-900 hover:text-amber-950 hover:bg-amber-300 transition cursor-pointer"
+                    title={lang === 'en' ? 'Why Rahu & Ketu conjoin in D2, D20, D24, D30? View Shastric Proof' : 'D2, D20, D24, D30 मा राहु-केतु एकै ठाउँ किन? ठोस शास्त्रीय कारण पढ्नुहोस्'}
+                  >
+                    <HelpCircle className="w-4 h-4 text-amber-900 animate-pulse" />
+                  </button>
+                </div>
+
+                {/* View filter toggle */}
+                <div className="flex items-center gap-1.5 bg-amber-200/80 p-1 rounded-xl border border-amber-400">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      viewMode === 'all'
+                        ? 'bg-amber-800 text-amber-50 shadow'
+                        : 'text-amber-900 hover:bg-amber-300/50'
+                    }`}
+                  >
+                    {lang === 'en' ? '📋 All 17 Charts' : '📋 सबै १७ कुण्डलीहरू'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('primary')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      viewMode === 'primary'
+                        ? 'bg-amber-800 text-amber-50 shadow'
+                        : 'text-amber-900 hover:bg-amber-300/50'
+                    }`}
+                  >
+                    {lang === 'en' ? '🌟 Primary 3 (Lagna, Moon, Navamsha)' : '🌟 मुख्य ३ (लग्न, राशि, नवमांश)'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1359,6 +1412,15 @@ ${av.namakshar} काराक्षरस्य ${av.yoni} योनिः ${a
           </div>
         </div>
       </div>
+
+      {/* Shastric Proof & Reason Modal */}
+      <RahuKetuExplanationModal
+        isOpen={showRahuKetuModal}
+        onClose={() => setShowRahuKetuModal(false)}
+        lang={lang}
+        currentMode={rahuKetuVargaMode}
+        onModeChange={(mode) => setRahuKetuVargaMode(mode)}
+      />
     </div>
   );
 };

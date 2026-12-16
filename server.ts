@@ -2,13 +2,21 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
-import { createServer as createViteServer, type ViteDevServer } from 'vite';
+import type { ViteDevServer } from 'vite';
 import { analyzeVastuPlacement } from './src/utils/vastuEngine';
 import { VastuDirectionCode, VastuRoomType } from './src/types';
 
 dotenv.config();
+
+const isServerlessRuntime = Boolean(
+  process.env.VERCEL ||
+  process.env.VERCEL_ENV ||
+  process.env.AWS_LAMBDA_FUNCTION_NAME ||
+  process.env.NETLIFY
+);
 
 function resolveServerPort(): number {
   const portFlagIdx = process.argv.indexOf('--port');
@@ -68,8 +76,7 @@ async function generateWithGemini(
   }
 
   const ai = getGeminiClient();
-  // gemini-3.1-flash-lite is the fastest, reliable model in the modern SDK
-  const candidateModels = ['gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash'];
+  const candidateModels = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   let lastError: any = null;
 
   for (const model of candidateModels) {
@@ -903,42 +910,80 @@ function verifySignedLicenseKey(keyInput: string): { valid: boolean; tier: strin
 const serverLicensesMap = new Map<string, ServerLicenseRecord>();
 const serverPaymentRequestsMap = new Map<string, ServerDevicePaymentRequest>();
 const serverDeviceActivationsLog: any[] = [];
-const LICENSES_STORE_FILE = path.join(process.cwd(), 'licenses_store.json');
-const PAYMENT_REQUESTS_STORE_FILE = path.join(process.cwd(), 'payment_requests_store.json');
+const LICENSES_SEED_FILE = path.join(process.cwd(), 'licenses_store.json');
+const PAYMENT_REQUESTS_SEED_FILE = path.join(process.cwd(), 'payment_requests_store.json');
+let licensesWriteFile = isServerlessRuntime
+  ? path.join(os.tmpdir(), 'licenses_store.json')
+  : LICENSES_SEED_FILE;
+let paymentRequestsWriteFile = isServerlessRuntime
+  ? path.join(os.tmpdir(), 'payment_requests_store.json')
+  : PAYMENT_REQUESTS_SEED_FILE;
+
+function isReadOnlyFsError(err: any): boolean {
+  const code = String(err?.code || '');
+  return code === 'EROFS' || code === 'EACCES' || code === 'EPERM';
+}
 
 function saveLicensesToDisk() {
+  const list = Array.from(serverLicensesMap.values());
   try {
-    const list = Array.from(serverLicensesMap.values());
-    fs.writeFileSync(LICENSES_STORE_FILE, JSON.stringify(list, null, 2), 'utf-8');
+    fs.writeFileSync(licensesWriteFile, JSON.stringify(list, null, 2), 'utf-8');
   } catch (err) {
+    if (isReadOnlyFsError(err)) {
+      const tmpTarget = path.join(os.tmpdir(), 'licenses_store.json');
+      if (licensesWriteFile !== tmpTarget) {
+        licensesWriteFile = tmpTarget;
+        try {
+          fs.writeFileSync(licensesWriteFile, JSON.stringify(list, null, 2), 'utf-8');
+          return;
+        } catch (_fallbackErr) {}
+      }
+      return;
+    }
     console.error('Failed to save licenses to disk:', err);
   }
 }
 
 function savePaymentRequestsToDisk() {
+  const list = Array.from(serverPaymentRequestsMap.values());
   try {
-    const list = Array.from(serverPaymentRequestsMap.values());
-    fs.writeFileSync(PAYMENT_REQUESTS_STORE_FILE, JSON.stringify(list, null, 2), 'utf-8');
+    fs.writeFileSync(paymentRequestsWriteFile, JSON.stringify(list, null, 2), 'utf-8');
   } catch (err) {
+    if (isReadOnlyFsError(err)) {
+      const tmpTarget = path.join(os.tmpdir(), 'payment_requests_store.json');
+      if (paymentRequestsWriteFile !== tmpTarget) {
+        paymentRequestsWriteFile = tmpTarget;
+        try {
+          fs.writeFileSync(paymentRequestsWriteFile, JSON.stringify(list, null, 2), 'utf-8');
+          return;
+        } catch (_fallbackErr) {}
+      }
+      return;
+    }
     console.error('Failed to save payment requests to disk:', err);
   }
 }
 
 function loadPaymentRequestsFromDisk() {
-  try {
-    if (fs.existsSync(PAYMENT_REQUESTS_STORE_FILE)) {
-      const raw = fs.readFileSync(PAYMENT_REQUESTS_STORE_FILE, 'utf-8');
-      const list: ServerDevicePaymentRequest[] = JSON.parse(raw);
-      if (Array.isArray(list)) {
-        list.forEach((item) => {
-          if (item && (item.id || item.deviceId)) {
-            serverPaymentRequestsMap.set(item.id || item.deviceId, item);
-          }
-        });
+  const candidateFiles = Array.from(
+    new Set([PAYMENT_REQUESTS_SEED_FILE, paymentRequestsWriteFile])
+  );
+  for (const filePath of candidateFiles) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const list: ServerDevicePaymentRequest[] = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          list.forEach((item) => {
+            if (item && (item.id || item.deviceId)) {
+              serverPaymentRequestsMap.set(item.id || item.deviceId, item);
+            }
+          });
+        }
       }
+    } catch (err) {
+      console.error('Failed to load payment requests from disk:', err);
     }
-  } catch (err) {
-    console.error('Failed to load payment requests from disk:', err);
   }
 }
 
@@ -972,20 +1017,25 @@ const LIFETIME_OFFICIAL_KEYS: string[] = [
 ];
 
 function loadLicensesFromDisk() {
-  try {
-    if (fs.existsSync(LICENSES_STORE_FILE)) {
-      const raw = fs.readFileSync(LICENSES_STORE_FILE, 'utf-8');
-      const list: ServerLicenseRecord[] = JSON.parse(raw);
-      if (Array.isArray(list)) {
-        list.forEach((item) => {
-          if (item && item.licenseKey) {
-            serverLicensesMap.set(item.licenseKey.trim().toUpperCase(), item);
-          }
-        });
+  const candidateFiles = Array.from(
+    new Set([LICENSES_SEED_FILE, licensesWriteFile])
+  );
+  for (const filePath of candidateFiles) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const list: ServerLicenseRecord[] = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          list.forEach((item) => {
+            if (item && item.licenseKey) {
+              serverLicensesMap.set(item.licenseKey.trim().toUpperCase(), item);
+            }
+          });
+        }
       }
+    } catch (err) {
+      console.error('Failed to load licenses from disk:', err);
     }
-  } catch (err) {
-    console.error('Failed to load licenses from disk:', err);
   }
 
   // Ensure all official 1-Month Keys exist in server registry
@@ -1778,7 +1828,7 @@ async function startServer() {
   const httpServer = http.createServer(app);
   let vite: ViteDevServer | undefined;
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && !isServerlessRuntime) {
     const disableHmr = process.env.DISABLE_HMR === 'true';
     app.use((req, res, next) => {
       if (req.path === '/sw.js') {
@@ -1789,6 +1839,8 @@ async function startServer() {
       }
       return next();
     });
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
     vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -1815,7 +1867,9 @@ async function startServer() {
         return next();
       });
     }
-    app.use(vite.middlewares);
+    if (vite) {
+      app.use(vite.middlewares);
+    }
   } else {
     const distCandidates = [
       path.join(process.cwd(), 'dist'),
@@ -1883,7 +1937,15 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('❌ Failed to start server:', err);
-  process.exit(1);
-});
+export { app };
+export default app;
+
+const entryScriptPath = (process.argv[1] || '').replace(/\\/g, '/');
+const isDirectServerEntry = /(?:^|\/)server\.(?:ts|cts|mts|js|cjs|mjs)$/.test(entryScriptPath);
+
+if (!isServerlessRuntime && isDirectServerEntry) {
+  startServer().catch((err) => {
+    console.error('❌ Failed to start server:', err);
+    process.exit(1);
+  });
+}

@@ -2,15 +2,12 @@ import {
   collection,
   doc,
   setDoc,
-  getDoc,
   getDocs,
   deleteDoc,
   query,
-  where,
   orderBy,
-  onSnapshot,
+  limit,
   getDocFromServer,
-  Timestamp,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
@@ -21,8 +18,64 @@ import {
   onAuthStateChanged,
   User,
 } from 'firebase/auth';
-import { db, auth } from './firebase';
+import { db, auth, isFirestoreOfflineOrUnreachable } from './firebase';
 import { KundaliInput, KundaliResult } from '../types';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
+      providerInfo:
+        auth?.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+function isOnlineBrowser(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine;
+}
 
 export interface CloudKundaliRecord {
   id: string;
@@ -37,29 +90,18 @@ export interface CloudKundaliRecord {
 
 // 1. Connection Health Check as specified in Firebase guidelines
 export async function testFirestoreConnection(): Promise<boolean> {
-  if (!db) {
-    console.warn('Firestore instance not available.');
+  if (!db || !isOnlineBrowser()) {
     return false;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-    console.log('Firestore connection verified successfully.');
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.warn('Firestore offline / configuration notice:', error.message);
-    } else {
-      console.info('Firestore ping note (normal if test doc is empty):', error);
     }
     return false;
   }
-}
-
-// Run initial connection test on module load
-if (typeof window !== 'undefined') {
-  setTimeout(() => {
-    testFirestoreConnection().catch(() => {});
-  }, 1000);
 }
 
 // 2. Authentication Helper Functions
@@ -68,9 +110,10 @@ export async function loginWithGoogle(): Promise<User | null> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const result = await signInWithPopup(auth, provider);
-  
-  // Save user profile to Firestore
-  if (db && result.user) {
+
+  // Save user profile to Firestore when online
+  if (db && isOnlineBrowser() && result.user) {
+    const profilePath = `users/${result.user.uid}`;
     try {
       const userRef = doc(db, 'users', result.user.uid);
       await setDoc(
@@ -85,7 +128,9 @@ export async function loginWithGoogle(): Promise<User | null> {
         { merge: true }
       );
     } catch (e) {
-      console.warn('Could not save user profile document:', e);
+      if (!isFirestoreOfflineOrUnreachable(e)) {
+        console.warn(`Could not save user profile document (${profilePath}):`, e);
+      }
     }
   }
   return result.user;
@@ -127,44 +172,45 @@ export async function saveKundaliToCloud(
     updatedAt: new Date().toISOString(),
   };
 
-  if (!db) {
-    console.warn('Firestore not ready, returning local record');
+  if (!db || !isOnlineBrowser()) {
     return record;
   }
 
+  const targetPath =
+    userUid && userUid !== 'anonymous' ? `users/${userUid}/kundalis/${id}` : `kundalis/${id}`;
+
   try {
     if (userUid && userUid !== 'anonymous') {
-      // Save under user's private collection
       const userKundaliRef = doc(db, 'users', userUid, 'kundalis', id);
       await setDoc(userKundaliRef, record);
     } else {
-      // Save to general collection
       const kundaliRef = doc(db, 'kundalis', id);
       await setDoc(kundaliRef, record);
     }
-    console.log(`Kundali saved to Firestore successfully (ID: ${id})`);
   } catch (error) {
-    console.error('Error saving kundali to Firestore:', error);
-    throw error;
+    if (isFirestoreOfflineOrUnreachable(error)) {
+      return record;
+    }
+    handleFirestoreError(error, OperationType.WRITE, targetPath);
   }
 
   return record;
 }
 
 export async function fetchUserKundalisFromCloud(userUid?: string): Promise<CloudKundaliRecord[]> {
-  if (!db) return [];
+  if (!db || !isOnlineBrowser()) return [];
   const records: CloudKundaliRecord[] = [];
+  const path = userUid && userUid !== 'anonymous' ? `users/${userUid}/kundalis` : 'kundalis';
 
   try {
     if (userUid && userUid !== 'anonymous') {
-      const q = collection(db, 'users', userUid, 'kundalis');
+      const q = query(collection(db, 'users', userUid, 'kundalis'), limit(50));
       const querySnapshot = await getDocs(q);
       querySnapshot.forEach((docSnap) => {
         records.push(docSnap.data() as CloudKundaliRecord);
       });
     } else {
-      // Get recent public/guest kundalis
-      const q = query(collection(db, 'kundalis'), orderBy('timestamp', 'desc'));
+      const q = query(collection(db, 'kundalis'), orderBy('timestamp', 'desc'), limit(50));
       const querySnapshot = await getDocs(q);
       querySnapshot.forEach((docSnap) => {
         records.push(docSnap.data() as CloudKundaliRecord);
@@ -172,23 +218,28 @@ export async function fetchUserKundalisFromCloud(userUid?: string): Promise<Clou
     }
     records.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   } catch (error) {
-    console.warn('Error fetching kundalis from Firestore:', error);
+    if (!isFirestoreOfflineOrUnreachable(error)) {
+      console.warn(`Firestore fetch notice (${path}):`, error);
+    }
   }
 
   return records;
 }
 
 export async function deleteKundaliFromCloud(id: string, userUid?: string): Promise<void> {
-  if (!db) return;
+  if (!db || !isOnlineBrowser()) return;
+  const targetPath =
+    userUid && userUid !== 'anonymous' ? `users/${userUid}/kundalis/${id}` : `kundalis/${id}`;
   try {
     if (userUid && userUid !== 'anonymous') {
       await deleteDoc(doc(db, 'users', userUid, 'kundalis', id));
     } else {
       await deleteDoc(doc(db, 'kundalis', id));
     }
-    console.log(`Kundali ${id} deleted from Firestore`);
   } catch (error) {
-    console.error('Error deleting kundali from Firestore:', error);
-    throw error;
+    if (isFirestoreOfflineOrUnreachable(error)) {
+      return;
+    }
+    handleFirestoreError(error, OperationType.DELETE, targetPath);
   }
 }

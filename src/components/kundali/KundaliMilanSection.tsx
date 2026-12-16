@@ -1,21 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Language,
   KundaliInput,
-  KundaliMilanResult,
-  DetailedPlanetPosition
+  KundaliMilanResult
 } from '../../types';
 import {
   RASHI_NAMES,
-  NAKSHATRA_NAMES,
-  calculateFullKundali,
   toDevanagariDigits
 } from '../../utils/kundaliEngine';
 import {
   matchKundalis,
+  matchKundalisFromBirthDetails,
   NAKSHATRA_AVAKHADA_TABLE
 } from '../../utils/milanEngine';
 import { CITY_PRESETS, NEPAL_77_DISTRICTS, WORLD_COUNTRIES } from '../../utils/cityPresets';
+import {
+  convertBSToAD,
+  convertADToBS,
+  getDaysInBSMonth,
+  formatADDate,
+  formatBSDate,
+  getWeekdayInfo,
+  NEPALI_MONTHS_NE,
+  NEPALI_MONTHS_EN
+} from '../../utils/nepaliCalendar';
 import {
   Heart,
   Sparkles,
@@ -25,127 +33,377 @@ import {
   AlertTriangle,
   Flame,
   User,
-  Users,
   Copy,
   Printer,
   CheckCircle2,
-  XCircle,
-  HelpCircle,
-  ChevronRight,
-  Info,
   Calendar,
   Clock,
   MapPin,
-  RefreshCw
+  RotateCcw,
+  ArrowRightLeft,
+  Search
 } from 'lucide-react';
 
 interface KundaliMilanSectionProps {
   lang: Language;
 }
 
-export const KundaliMilanSection: React.FC<KundaliMilanSectionProps> = ({ lang }) => {
-  const [matchMode, setMatchMode] = useState<'quick' | 'full'>('quick');
+const DEFAULT_PLACE_NE = 'काठमाडौँ (Kathmandu)';
 
-  // Quick Mode Form State (Default: Aries-Ashwini for Boy, Gemini-Ardra for Girl)
+interface PartnerBirthCardProps {
+  role: 'boy' | 'girl';
+  lang: Language;
+  input: KundaliInput;
+  onChange: (updated: KundaliInput) => void;
+}
+
+const BS_YEAR_OPTIONS = Array.from({ length: 126 }, (_, i) => 1970 + i);
+
+const PartnerBirthCard: React.FC<PartnerBirthCardProps> = ({
+  role,
+  lang,
+  input,
+  onChange
+}) => {
+  const [dateMode, setDateMode] = useState<'BS' | 'AD'>('BS');
+
+  const adParts = (input.birthDate || '1998-04-14').split('-').map(Number);
+  const safeYear = adParts[0] || 1998;
+  const safeMonth = adParts[1] || 4;
+  const safeDay = adParts[2] || 14;
+
+  const bsObj = convertADToBS(safeYear, safeMonth, safeDay);
+  const daysInBSMonth = getDaysInBSMonth(bsObj.year, bsObj.month);
+  const bsDayOptions = Array.from({ length: daysInBSMonth }, (_, i) => i + 1);
+  const weekday = getWeekdayInfo(safeYear, safeMonth, safeDay);
+
+  const isBoy = role === 'boy';
+  const accentText = isBoy ? 'text-blue-300' : 'text-rose-300';
+  const accentMuted = isBoy ? 'text-blue-200/80' : 'text-rose-200/80';
+  const borderClass = isBoy ? 'border-blue-500/40' : 'border-rose-500/40';
+  const focusBorder = isBoy ? 'focus:border-blue-400' : 'focus:border-rose-400';
+  const activeModeBtn = isBoy
+    ? 'bg-blue-600 text-white shadow-md'
+    : 'bg-rose-600 text-white shadow-md';
+
+  const handleBSChange = (newY: number, newM: number, newD: number) => {
+    const maxD = getDaysInBSMonth(newY, newM);
+    const validD = Math.min(newD, maxD);
+    const adRes = convertBSToAD(newY, newM, validD);
+    onChange({
+      ...input,
+      birthDate: formatADDate(adRes)
+    });
+  };
+
+  const handleADChange = (adStr: string) => {
+    onChange({
+      ...input,
+      birthDate: adStr
+    });
+  };
+
+  const handlePlaceChange = (selectedVal: string) => {
+    const city = CITY_PRESETS.find(
+      (c) => c.nameNe === selectedVal || c.nameEn === selectedVal
+    );
+    if (city) {
+      onChange({
+        ...input,
+        birthPlace: city.nameNe,
+        latitude: city.lat,
+        longitude: city.lon,
+        timezone: city.tz
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-3.5">
+      {/* Name */}
+      <div>
+        <label className={`block text-xs ${accentMuted} mb-1 font-serif`}>
+          {lang === 'ne'
+            ? `${isBoy ? 'वर (केटा)' : 'वधू (केटी)'} को नाम (वैकल्पिक)`
+            : `${isBoy ? "Groom's" : "Bride's"} Name (Optional)`}
+        </label>
+        <input
+          type="text"
+          value={input.name}
+          onChange={(e) => onChange({ ...input, name: e.target.value })}
+          placeholder={isBoy ? 'उदा. राम प्रसाद' : 'उदा. सीता देवी'}
+          className={`w-full bg-black/60 border ${borderClass} rounded-xl px-3 py-2 text-sm text-amber-100 placeholder-amber-200/35 focus:outline-none ${focusBorder}`}
+        />
+      </div>
+
+      {/* Birth Date with BS / AD Toggle */}
+      <div className={`bg-black/40 border ${borderClass} rounded-2xl p-3 space-y-2.5`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className={`text-xs font-semibold ${accentText} flex items-center gap-1.5 font-serif`}>
+            <Calendar className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'जन्म मिति' : 'Birth Date'}</span>
+          </span>
+
+          <div className="inline-flex rounded-lg bg-black/70 p-0.5 border border-amber-700/40 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setDateMode('BS')}
+              className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                dateMode === 'BS' ? activeModeBtn : 'text-amber-300/80 hover:text-amber-100'
+              }`}
+            >
+              वि.सं. (BS)
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateMode('AD')}
+              className={`px-2.5 py-1 rounded-md font-bold transition-all ${
+                dateMode === 'AD' ? activeModeBtn : 'text-amber-300/80 hover:text-amber-100'
+              }`}
+            >
+              ई.सं. (AD)
+            </button>
+          </div>
+        </div>
+
+        {dateMode === 'BS' ? (
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="text-[10px] text-amber-300/75 block mb-0.5">वर्ष (BS)</label>
+              <select
+                value={bsObj.year}
+                onChange={(e) => handleBSChange(Number(e.target.value), bsObj.month, bsObj.day)}
+                className={`w-full bg-black/80 border ${borderClass} rounded-lg px-2 py-1.5 text-xs text-amber-100 focus:outline-none ${focusBorder}`}
+              >
+                {BS_YEAR_OPTIONS.map((y) => (
+                  <option key={y} value={y}>
+                    {toDevanagariDigits(y)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] text-amber-300/75 block mb-0.5">महिना</label>
+              <select
+                value={bsObj.month}
+                onChange={(e) => handleBSChange(bsObj.year, Number(e.target.value), bsObj.day)}
+                className={`w-full bg-black/80 border ${borderClass} rounded-lg px-2 py-1.5 text-xs text-amber-100 focus:outline-none ${focusBorder}`}
+              >
+                {NEPALI_MONTHS_NE.map((mName, idx) => (
+                  <option key={idx + 1} value={idx + 1}>
+                    {lang === 'ne' ? mName : NEPALI_MONTHS_EN[idx]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] text-amber-300/75 block mb-0.5">गते</label>
+              <select
+                value={bsObj.day}
+                onChange={(e) => handleBSChange(bsObj.year, bsObj.month, Number(e.target.value))}
+                className={`w-full bg-black/80 border ${borderClass} rounded-lg px-2 py-1.5 text-xs text-amber-100 focus:outline-none ${focusBorder}`}
+              >
+                {bsDayOptions.map((d) => (
+                  <option key={d} value={d}>
+                    {toDevanagariDigits(d)} गते
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ) : (
+          <input
+            type="date"
+            required
+            value={input.birthDate}
+            onChange={(e) => handleADChange(e.target.value)}
+            className={`w-full bg-black/80 border ${borderClass} rounded-xl px-3 py-2 text-sm text-amber-100 focus:outline-none ${focusBorder}`}
+          />
+        )}
+
+        {/* Compact Converted Date Line */}
+        <div className="flex items-center justify-between gap-2 text-[11px] text-amber-200/80 pt-0.5">
+          <span className="flex items-center gap-1 truncate">
+            <ArrowRightLeft className="w-3 h-3 text-amber-400 shrink-0" />
+            <span className="truncate">
+              {formatBSDate(bsObj)} ➔ {input.birthDate}
+            </span>
+          </span>
+          <span className="px-1.5 py-0.5 rounded bg-amber-900/50 text-amber-200 border border-amber-700/40 shrink-0 text-[10px]">
+            {weekday.varaNe}
+          </span>
+        </div>
+      </div>
+
+      {/* Birth Time & Birth Place */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className={`text-xs ${accentMuted} mb-1 flex items-center gap-1 font-serif`}>
+            <Clock className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'जन्म समय' : 'Birth Time'}</span>
+          </label>
+          <input
+            type="time"
+            required
+            value={input.birthTime}
+            onChange={(e) => onChange({ ...input, birthTime: e.target.value })}
+            className={`w-full bg-black/60 border ${borderClass} rounded-xl px-3 py-2 text-sm text-amber-100 focus:outline-none ${focusBorder}`}
+          />
+        </div>
+
+        <div>
+          <label className={`text-xs ${accentMuted} mb-1 flex items-center gap-1 font-serif`}>
+            <MapPin className="w-3.5 h-3.5" />
+            <span>{lang === 'ne' ? 'जन्म स्थान' : 'Birth Place'}</span>
+          </label>
+          <select
+            value={input.birthPlace}
+            onChange={(e) => handlePlaceChange(e.target.value)}
+            className={`w-full bg-black/80 border ${borderClass} rounded-xl px-2.5 py-2 text-xs sm:text-sm text-amber-100 focus:outline-none ${focusBorder}`}
+          >
+            <optgroup label="🇳🇵 नेपालका ७७ वटै जिल्लाहरू">
+              {NEPAL_77_DISTRICTS.map((c) => (
+                <option key={c.nameEn} value={c.nameNe}>
+                  🇳🇵 {c.nameNe}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🇮🇳 भारतका प्रमुख सहरहरू">
+              {WORLD_COUNTRIES.filter((c) => c.category === 'india').map((c) => (
+                <option key={c.nameEn} value={c.nameNe}>
+                  🇮🇳 {c.nameNe}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🏢 खाडी तथा मध्यपूर्व">
+              {WORLD_COUNTRIES.filter((c) => c.category === 'gulf').map((c) => (
+                <option key={c.nameEn} value={c.nameNe}>
+                  🏢 {c.nameNe}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="🌍 विश्वका प्रमुख देशहरू">
+              {WORLD_COUNTRIES.filter((c) => c.category === 'world_country').map((c) => (
+                <option key={c.nameEn} value={c.nameNe}>
+                  🌍 {c.nameNe}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </div>
+      </div>
+
+      {/* Subtle Synced Timezone Info */}
+      <div className="text-[10px] text-amber-300/65 flex items-center justify-between px-1">
+        <span>📍 {input.birthPlace}</span>
+        <span className="font-mono">
+          UTC{input.timezone >= 0 ? `+${input.timezone}` : input.timezone}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export const KundaliMilanSection: React.FC<KundaliMilanSectionProps> = ({ lang }) => {
+  // Default to Birth Date & Time mode so users can match directly using date & time
+  const [matchMode, setMatchMode] = useState<'birth' | 'quick'>('birth');
+
+  // Quick Mode Form State
   const [boyRashiIdx, setBoyRashiIdx] = useState<number>(0);
   const [boyNakIdx, setBoyNakIdx] = useState<number>(0);
   const [boyPad, setBoyPad] = useState<number>(1);
-  const [boyName, setBoyName] = useState<string>('वर (केटा)');
+  const [boyName, setBoyName] = useState<string>('');
 
   const [girlRashiIdx, setGirlRashiIdx] = useState<number>(2);
   const [girlNakIdx, setGirlNakIdx] = useState<number>(5);
   const [girlPad, setGirlPad] = useState<number>(1);
-  const [girlName, setGirlName] = useState<string>('वधू (केटी)');
+  const [girlName, setGirlName] = useState<string>('');
 
-  // Full Birth Details Mode State
+  // Birth Date & Time Mode State
   const [boyInput, setBoyInput] = useState<KundaliInput>({
-    name: 'वर (केटा)',
+    name: '',
     gender: 'male',
     birthDate: '1998-04-14',
     birthTime: '06:30',
-    birthPlace: 'Kathmandu, Nepal',
+    birthPlace: DEFAULT_PLACE_NE,
     latitude: 27.7172,
     longitude: 85.3240,
     timezone: 5.75
   });
 
   const [girlInput, setGirlInput] = useState<KundaliInput>({
-    name: 'वधू (केटी)',
+    name: '',
     gender: 'female',
     birthDate: '2000-08-20',
     birthTime: '14:15',
-    birthPlace: 'Kathmandu, Nepal',
+    birthPlace: DEFAULT_PLACE_NE,
     latitude: 27.7172,
     longitude: 85.3240,
     timezone: 5.75
   });
 
+  // Result starts as null — zero clutter on initial screen; shown ONLY after calculation!
   const [milanResult, setMilanResult] = useState<KundaliMilanResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedNotification, setCopiedNotification] = useState<boolean>(false);
+  const resultSectionRef = useRef<HTMLDivElement>(null);
 
-  // Auto-calculate matching on state change
-  const computeMatch = () => {
+  const clearExistingResult = () => {
+    if (milanResult !== null) setMilanResult(null);
+    if (errorMsg !== null) setErrorMsg(null);
+  };
+
+  const handleModeSwitch = (mode: 'birth' | 'quick') => {
+    setMatchMode(mode);
+    setMilanResult(null);
+    setErrorMsg(null);
+  };
+
+  const handleCalculateMatch = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setErrorMsg(null);
+
     try {
-      if (matchMode === 'quick') {
-        const res = matchKundalis(
-          { rashiIdx: boyRashiIdx, nakIdx: boyNakIdx, pad: boyPad, name: boyName },
-          { rashiIdx: girlRashiIdx, nakIdx: girlNakIdx, pad: girlPad, name: girlName }
-        );
-        setMilanResult(res);
+      let res: KundaliMilanResult;
+      if (matchMode === 'birth') {
+        res = matchKundalisFromBirthDetails(boyInput, girlInput);
       } else {
-        // Calculate full astronomical charts for Boy and Girl
-        const boyKundali = calculateFullKundali(boyInput);
-        const girlKundali = calculateFullKundali(girlInput);
-
-        const boyMoon = boyKundali.planetPositions.find((p) => p.id === 'moon');
-        const girlMoon = girlKundali.planetPositions.find((p) => p.id === 'moon');
-
-        const bRashi = boyMoon ? boyMoon.rashiIndex : 0;
-        const bNak = boyMoon ? boyMoon.nakshatraIndex : 0;
-        const bPad = boyMoon ? boyMoon.pad : 1;
-
-        const gRashi = girlMoon ? girlMoon.rashiIndex : 0;
-        const gNak = girlMoon ? girlMoon.nakshatraIndex : 0;
-        const gPad = girlMoon ? girlMoon.pad : 1;
-
-        const res = matchKundalis(
+        res = matchKundalis(
           {
-            rashiIdx: bRashi,
-            nakIdx: bNak,
-            pad: bPad,
-            name: boyInput.name || 'वर (केटा)',
-            planets: boyKundali.planetPositions
+            rashiIdx: boyRashiIdx,
+            nakIdx: boyNakIdx,
+            pad: boyPad,
+            name: boyName.trim() || 'वर (केटा)'
           },
           {
-            rashiIdx: gRashi,
-            nakIdx: gNak,
-            pad: gPad,
-            name: girlInput.name || 'वधू (केटी)',
-            planets: girlKundali.planetPositions
+            rashiIdx: girlRashiIdx,
+            nakIdx: girlNakIdx,
+            pad: girlPad,
+            name: girlName.trim() || 'वधू (केटी)'
           }
         );
-        setMilanResult(res);
       }
-    } catch (e) {
-      console.error('Kundali Milan Calculation Error:', e);
+
+      setMilanResult(res);
+
+      // Smoothly scroll to result once rendered
+      setTimeout(() => {
+        resultSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'कुण्डली मिलान गणना गर्दा त्रुटि भयो। कृपया मिति र समय जाँच गर्नुहोस्।';
+      setErrorMsg(msg);
+      setMilanResult(null);
     }
   };
 
-  useEffect(() => {
-    computeMatch();
-  }, [
-    matchMode,
-    boyRashiIdx,
-    boyNakIdx,
-    boyPad,
-    boyName,
-    girlRashiIdx,
-    girlNakIdx,
-    girlPad,
-    girlName,
-    boyInput,
-    girlInput
-  ]);
+  const handleResetMatch = () => {
+    setMilanResult(null);
+    setErrorMsg(null);
+  };
 
   const handleCopyReport = () => {
     if (!milanResult) return;
@@ -153,8 +411,8 @@ export const KundaliMilanSection: React.FC<KundaliMilanSectionProps> = ({ lang }
 ========================================
 ॐ श्री गणेशाय नमः | कुण्डली मिलान प्रतिवेदन (KUNDALI MILAN)
 ========================================
-केटा (वर): ${milanResult.boyInfo.name} | राशि: ${milanResult.boyInfo.rashiNe} | नक्षत्र: ${milanResult.boyInfo.nakshatraNe} (${milanResult.boyInfo.pad} चरण) | स्वामी: ${milanResult.boyInfo.rashiLordNe}
-केटी (वधू): ${milanResult.girlInfo.name} | राशि: ${milanResult.girlInfo.rashiNe} | नक्षत्र: ${milanResult.girlInfo.nakshatraNe} (${milanResult.girlInfo.pad} चरण) | स्वामी: ${milanResult.girlInfo.rashiLordNe}
+केटा (वर): ${milanResult.boyInfo.name} | ${milanResult.boyInfo.lagnaNe ? `लग्न: ${milanResult.boyInfo.lagnaNe} | ` : ''}राशि: ${milanResult.boyInfo.rashiNe} | नक्षत्र: ${milanResult.boyInfo.nakshatraNe} (${milanResult.boyInfo.pad} चरण) | स्वामी: ${milanResult.boyInfo.rashiLordNe}
+केटी (वधू): ${milanResult.girlInfo.name} | ${milanResult.girlInfo.lagnaNe ? `लग्न: ${milanResult.girlInfo.lagnaNe} | ` : ''}राशि: ${milanResult.girlInfo.rashiNe} | नक्षत्र: ${milanResult.girlInfo.nakshatraNe} (${milanResult.girlInfo.pad} चरण) | स्वामी: ${milanResult.girlInfo.rashiLordNe}
 
 ----------------------------------------
 कुल प्राप्ताङ्क: ${milanResult.totalPoints} / ३६ गुण (${milanResult.percentage}%)
@@ -196,415 +454,323 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-8 font-sans">
-      {/* Top Banner & Header */}
-      <div className="text-center space-y-2 bg-gradient-to-b from-amber-900/60 via-amber-950/80 to-black p-6 rounded-3xl border border-amber-500/40 shadow-2xl relative overflow-hidden">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 space-y-6 font-sans">
+      {/* Top Banner & Mode Switcher */}
+      <div className="text-center space-y-2.5 bg-gradient-to-b from-amber-900/50 via-amber-950/75 to-black p-5 sm:p-6 rounded-3xl border border-amber-500/40 shadow-2xl relative overflow-hidden">
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs sm:text-sm font-semibold mb-1">
-          <Heart className="w-4 h-4 text-red-400 fill-red-400 animate-pulse" />
-          <span>{lang === 'ne' ? 'वैदिक मेलापक तथा अष्टकूट ३६ गुण गणना' : 'Vedic Ashtakoot 36 Guna Matchmaking'}</span>
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-semibold">
+          <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400" />
+          <span>{lang === 'ne' ? 'वैदिक अष्टकूट ३६ गुण र माङ्गलिक मिलान' : 'Vedic Ashtakoot 36 Guna & Manglik Milan'}</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-bold font-serif text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-100">
-          {lang === 'ne' ? 'कुण्डली मिलान (गुण मिलान चक्र)' : 'Vedic Kundali Milan'}
+          {lang === 'ne' ? 'कुण्डली मिलान' : 'Vedic Kundali Milan'}
         </h1>
-        <p className="text-xs sm:text-base text-amber-200/80 max-w-2xl mx-auto font-serif">
+        <p className="text-xs sm:text-sm text-amber-200/80 max-w-2xl mx-auto font-serif">
           {lang === 'ne'
-            ? 'वर-वधूको अष्टकूट ३६ गुण, षडाष्टक/नवपञ्चक योग, नाडी दोष परिहार र माङ्गलिक दोषको पूर्ण विश्लेषण'
-            : 'Authentic 36 Guna Ashtakoot algorithm, Bhakoot (6-8 Shadashtak/5-9 Navapanchak), Nadi Dosha, and Manglik compatibility'}
+            ? 'जन्म मिति र समय वा राशि-नक्षत्रबाट वर-वधूको गुण, भकूट, नाडी तथा माङ्गलिक मिलान हेर्नुहोस्'
+            : 'Match groom & bride compatibility using exact Birth Date & Time or Sign & Nakshatra'}
         </p>
 
-        {/* Match Mode Tabs */}
-        <div className="inline-flex p-1 bg-black/60 rounded-xl border border-amber-600/40 mt-4">
+        {/* Clean 2-Tab Mode Switcher */}
+        <div className="inline-flex flex-wrap justify-center p-1 bg-black/65 rounded-xl border border-amber-600/40 mt-2">
           <button
-            onClick={() => setMatchMode('quick')}
-            className={`px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
+            type="button"
+            onClick={() => handleModeSwitch('birth')}
+            className={`px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              matchMode === 'birth'
+                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-amber-950 shadow-lg'
+                : 'text-amber-300 hover:text-amber-100'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>{lang === 'ne' ? 'जन्म मिति र समयबाट (माङ्गलिक सहित)' : 'By Birth Date & Time (With Manglik)'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleModeSwitch('quick')}
+            className={`px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-2 cursor-pointer ${
               matchMode === 'quick'
                 ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-amber-950 shadow-lg'
                 : 'text-amber-300 hover:text-amber-100'
             }`}
           >
             <Sparkles className="w-4 h-4" />
-            <span>{lang === 'ne' ? 'द्रुत राशि-नक्षत्र छनोट' : 'Quick Sign & Nakshatra'}</span>
+            <span>{lang === 'ne' ? 'राशि र नक्षत्रबाट' : 'By Sign & Nakshatra'}</span>
           </button>
+        </div>
+      </div>
+
+      {/* CLEAN INPUT FORM SECTION */}
+      <form onSubmit={handleCalculateMatch} className="space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {/* BOY (GROOM) INPUT CARD */}
+          <div className="bg-gradient-to-b from-blue-950/35 via-amber-950/15 to-black p-5 rounded-3xl border border-blue-500/40 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-blue-500/25 pb-2.5">
+              <div className="flex items-center gap-2 text-blue-300 font-bold text-base sm:text-lg font-serif">
+                <User className="w-5 h-5 text-blue-400" />
+                <span>{lang === 'ne' ? 'वर / केटाको विवरण' : "Groom's Details"}</span>
+              </div>
+              <span className="text-xs px-2.5 py-0.5 bg-blue-500/20 text-blue-300 rounded-full border border-blue-400/30 font-serif">
+                ♂ वर
+              </span>
+            </div>
+
+            {matchMode === 'birth' ? (
+              <PartnerBirthCard
+                role="boy"
+                lang={lang}
+                input={boyInput}
+                onChange={(updated) => {
+                  setBoyInput(updated);
+                  clearExistingResult();
+                }}
+              />
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs text-blue-200/80 mb-1 font-serif">
+                    {lang === 'ne' ? 'केटाको नाम (वैकल्पिक)' : "Groom's Name (Optional)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={boyName}
+                    onChange={(e) => {
+                      setBoyName(e.target.value);
+                      clearExistingResult();
+                    }}
+                    className="w-full bg-black/60 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
+                    placeholder="उदा. राम प्रसाद"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-blue-200/80 mb-1 font-serif">
+                      {lang === 'ne' ? 'चन्द्र राशि (Moon Sign)' : 'Moon Sign'}
+                    </label>
+                    <select
+                      value={boyRashiIdx}
+                      onChange={(e) => {
+                        setBoyRashiIdx(parseInt(e.target.value, 10));
+                        clearExistingResult();
+                      }}
+                      className="w-full bg-black/80 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
+                    >
+                      {RASHI_NAMES.map((r) => (
+                        <option key={r.index} value={r.index}>
+                          {r.symbol} {r.ne} ({r.en}) - {r.lordNe}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-blue-200/80 mb-1 font-serif">
+                      {lang === 'ne' ? 'जन्म नक्षत्र (Nakshatra)' : 'Nakshatra'}
+                    </label>
+                    <select
+                      value={boyNakIdx}
+                      onChange={(e) => {
+                        setBoyNakIdx(parseInt(e.target.value, 10));
+                        clearExistingResult();
+                      }}
+                      className="w-full bg-black/80 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
+                    >
+                      {NAKSHATRA_AVAKHADA_TABLE.map((n) => (
+                        <option key={n.index} value={n.index}>
+                          {n.index + 1}. {n.nameNe} ({n.nameEn})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-blue-200/80 mb-1 font-serif">
+                    {lang === 'ne' ? 'नक्षत्र चरण / पाद (Pada)' : 'Nakshatra Pada (1-4)'}
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1, 2, 3, 4].map((padNum) => (
+                      <button
+                        key={padNum}
+                        type="button"
+                        onClick={() => {
+                          setBoyPad(padNum);
+                          clearExistingResult();
+                        }}
+                        className={`py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                          boyPad === padNum
+                            ? 'bg-blue-600 text-white border-blue-400 shadow-md'
+                            : 'bg-black/50 text-blue-200 border-blue-900/60 hover:bg-blue-950/40'
+                        }`}
+                      >
+                        {toDevanagariDigits(padNum)} चरण
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* GIRL (BRIDE) INPUT CARD */}
+          <div className="bg-gradient-to-b from-rose-950/35 via-amber-950/15 to-black p-5 rounded-3xl border border-rose-500/40 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-rose-500/25 pb-2.5">
+              <div className="flex items-center gap-2 text-rose-300 font-bold text-base sm:text-lg font-serif">
+                <User className="w-5 h-5 text-rose-400" />
+                <span>{lang === 'ne' ? 'वधू / केटीको विवरण' : "Bride's Details"}</span>
+              </div>
+              <span className="text-xs px-2.5 py-0.5 bg-rose-500/20 text-rose-300 rounded-full border border-rose-400/30 font-serif">
+                ♀ वधू
+              </span>
+            </div>
+
+            {matchMode === 'birth' ? (
+              <PartnerBirthCard
+                role="girl"
+                lang={lang}
+                input={girlInput}
+                onChange={(updated) => {
+                  setGirlInput(updated);
+                  clearExistingResult();
+                }}
+              />
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs text-rose-200/80 mb-1 font-serif">
+                    {lang === 'ne' ? 'केटीको नाम (वैकल्पिक)' : "Bride's Name (Optional)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={girlName}
+                    onChange={(e) => {
+                      setGirlName(e.target.value);
+                      clearExistingResult();
+                    }}
+                    className="w-full bg-black/60 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
+                    placeholder="उदा. सीता देवी"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-rose-200/80 mb-1 font-serif">
+                      {lang === 'ne' ? 'चन्द्र राशि (Moon Sign)' : 'Moon Sign'}
+                    </label>
+                    <select
+                      value={girlRashiIdx}
+                      onChange={(e) => {
+                        setGirlRashiIdx(parseInt(e.target.value, 10));
+                        clearExistingResult();
+                      }}
+                      className="w-full bg-black/80 border border-rose-500/50 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
+                    >
+                      {RASHI_NAMES.map((r) => (
+                        <option key={r.index} value={r.index}>
+                          {r.symbol} {r.ne} ({r.en}) - {r.lordNe}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-rose-200/80 mb-1 font-serif">
+                      {lang === 'ne' ? 'जन्म नक्षत्र (Nakshatra)' : 'Nakshatra'}
+                    </label>
+                    <select
+                      value={girlNakIdx}
+                      onChange={(e) => {
+                        setGirlNakIdx(parseInt(e.target.value, 10));
+                        clearExistingResult();
+                      }}
+                      className="w-full bg-black/80 border border-rose-500/50 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
+                    >
+                      {NAKSHATRA_AVAKHADA_TABLE.map((n) => (
+                        <option key={n.index} value={n.index}>
+                          {n.index + 1}. {n.nameNe} ({n.nameEn})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-rose-200/80 mb-1 font-serif">
+                    {lang === 'ne' ? 'नक्षत्र चरण / पाद (Pada)' : 'Nakshatra Pada (1-4)'}
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[1, 2, 3, 4].map((padNum) => (
+                      <button
+                        key={padNum}
+                        type="button"
+                        onClick={() => {
+                          setGirlPad(padNum);
+                          clearExistingResult();
+                        }}
+                        className={`py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                          girlPad === padNum
+                            ? 'bg-rose-600 text-white border-rose-400 shadow-md'
+                            : 'bg-black/50 text-rose-200 border-rose-900/60 hover:bg-rose-950/40'
+                        }`}
+                      >
+                        {toDevanagariDigits(padNum)} चरण
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Validation Error */}
+        {errorMsg && (
+          <div className="bg-red-950/70 border border-red-500/60 text-red-200 px-4 py-3 rounded-2xl text-xs sm:text-sm flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Primary Action Button — Results Only Show After Triggering */}
+        <div className="flex flex-col items-center gap-2.5 pt-1">
           <button
-            onClick={() => setMatchMode('full')}
-            className={`px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-              matchMode === 'full'
-                ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-amber-950 shadow-lg'
-                : 'text-amber-300 hover:text-amber-100'
-            }`}
+            type="submit"
+            className="w-full sm:w-auto min-w-[280px] px-8 py-3.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:brightness-110 active:scale-[0.99] text-amber-950 font-serif font-extrabold text-sm sm:text-base rounded-2xl shadow-xl shadow-amber-950/50 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
           >
-            <Calendar className="w-4 h-4" />
-            <span>{lang === 'ne' ? 'पूर्ण जन्म विवरण (माङ्गलिक सहित)' : 'Full Birth Charts (With Manglik)'}</span>
+            <Search className="w-5 h-5" />
+            <span>
+              {lang === 'ne'
+                ? 'कुण्डली मिलान गर्नुहोस् (परिणाम हेर्नुहोस्)'
+                : 'Calculate Kundali Match'}
+            </span>
           </button>
-        </div>
-      </div>
 
-      {/* INPUT FORM SECTION */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* BOY (GROOM) INPUT CARD */}
-        <div className="bg-gradient-to-b from-blue-950/40 via-amber-950/20 to-black p-5 sm:p-6 rounded-3xl border-2 border-blue-500/40 shadow-xl space-y-4">
-          <div className="flex items-center justify-between border-b border-blue-500/30 pb-3">
-            <div className="flex items-center gap-2 text-blue-400 font-bold text-base sm:text-lg font-serif">
-              <User className="w-5 h-5 text-blue-400" />
-              <span>{lang === 'ne' ? 'केटाको विवरण (Groom / वर)' : "Groom's Details"}</span>
-            </div>
-            <span className="text-xs px-2.5 py-1 bg-blue-500/20 text-blue-300 rounded-full border border-blue-400/30 font-serif">
-              ♂ वर कुण्डली
-            </span>
-          </div>
-
-          {matchMode === 'quick' ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs text-blue-200/80 mb-1 font-serif">
-                  {lang === 'ne' ? 'केटाको नाम' : "Groom's Name"}
-                </label>
-                <input
-                  type="text"
-                  value={boyName}
-                  onChange={(e) => setBoyName(e.target.value)}
-                  className="w-full bg-black/60 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
-                  placeholder="केटाको नाम"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-blue-200/80 mb-1 font-serif">
-                    {lang === 'ne' ? 'चन्द्र राशि (Moon Sign)' : 'Moon Sign'}
-                  </label>
-                  <select
-                    value={boyRashiIdx}
-                    onChange={(e) => setBoyRashiIdx(parseInt(e.target.value, 10))}
-                    className="w-full bg-black/80 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
-                  >
-                    {RASHI_NAMES.map((r) => (
-                      <option key={r.index} value={r.index}>
-                        {r.symbol} {r.ne} ({r.en}) - {r.lordNe}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs text-blue-200/80 mb-1 font-serif">
-                    {lang === 'ne' ? 'जन्म नक्षत्र (Birth Nakshatra)' : 'Nakshatra'}
-                  </label>
-                  <select
-                    value={boyNakIdx}
-                    onChange={(e) => setBoyNakIdx(parseInt(e.target.value, 10))}
-                    className="w-full bg-black/80 border border-blue-500/50 rounded-xl px-3 py-2 text-sm text-blue-100 focus:outline-none focus:border-blue-400"
-                  >
-                    {NAKSHATRA_AVAKHADA_TABLE.map((n) => (
-                      <option key={n.index} value={n.index}>
-                        {n.index + 1}. {n.nameNe} ({n.nameEn}) - {n.nadi} नाडी
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs text-blue-200/80 mb-1 font-serif">
-                  {lang === 'ne' ? 'नक्षत्र चरण / पाद (Pada)' : 'Nakshatra Pada (1-4)'}
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[1, 2, 3, 4].map((padNum) => (
-                    <button
-                      key={padNum}
-                      type="button"
-                      onClick={() => setBoyPad(padNum)}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-all border ${
-                        boyPad === padNum
-                          ? 'bg-blue-600 text-white border-blue-400 shadow-md'
-                          : 'bg-black/50 text-blue-200 border-blue-900/60 hover:bg-blue-950/40'
-                      }`}
-                    >
-                      {toDevanagariDigits(padNum)} चरण
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-blue-200/80 mb-1">
-                  {lang === 'ne' ? 'केटाको नाम' : "Groom's Name"}
-                </label>
-                <input
-                  type="text"
-                  value={boyInput.name}
-                  onChange={(e) => setBoyInput({ ...boyInput, name: e.target.value })}
-                  className="w-full bg-black/60 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs text-blue-200/80 mb-1">
-                    {lang === 'ne' ? 'जन्म मिति' : 'Birth Date'}
-                  </label>
-                  <input
-                    type="date"
-                    value={boyInput.birthDate}
-                    onChange={(e) => setBoyInput({ ...boyInput, birthDate: e.target.value })}
-                    className="w-full bg-black/60 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-blue-200/80 mb-1">
-                    {lang === 'ne' ? 'जन्म समय' : 'Birth Time'}
-                  </label>
-                  <input
-                    type="time"
-                    value={boyInput.birthTime}
-                    onChange={(e) => setBoyInput({ ...boyInput, birthTime: e.target.value })}
-                    className="w-full bg-black/60 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs text-blue-200/80 mb-1">
-                  {lang === 'ne' ? 'जन्म स्थान' : 'Birth Place'}
-                </label>
-                <select
-                  value={boyInput.birthPlace}
-                  onChange={(e) => {
-                    const city = CITY_PRESETS.find((c) => c.nameEn === e.target.value || c.nameNe === e.target.value);
-                    if (city) {
-                      setBoyInput({
-                        ...boyInput,
-                        birthPlace: city.nameNe,
-                        latitude: city.lat,
-                        longitude: city.lon
-                      });
-                    }
-                  }}
-                  className="w-full bg-black/80 border border-blue-500/40 rounded-xl px-3 py-2 text-sm text-blue-100"
-                >
-                  <optgroup label="🇳🇵 नेपालका ७७ वटै जिल्लाहरू (All 77 Districts of Nepal)">
-                    {NEPAL_77_DISTRICTS.map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🇳🇵 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🇮🇳 भारतका प्रमुख तीर्थ तथा नगरहरू (India)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'india').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🇮🇳 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🏢 खाडी तथा मध्यपूर्व (Gulf & Middle East)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'gulf').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🏢 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🌍 विश्वका प्रमुख देशहरू (All World Countries)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'world_country').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🌍 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
-            </div>
+          {!milanResult && (
+            <p className="text-[11px] sm:text-xs text-amber-300/70 text-center font-serif">
+              {matchMode === 'birth'
+                ? 'माथि जन्म मिति, समय र स्थान भरेर बटन थिचेपछि मात्र गुण मिलान तथा माङ्गलिक परिणाम देखिनेछ।'
+                : 'माथि राशि, नक्षत्र र चरण छानेर बटन थिचेपछि मात्र अष्टकूट ३६ गुण परिणाम देखिनेछ।'}
+            </p>
           )}
         </div>
+      </form>
 
-        {/* GIRL (BRIDE) INPUT CARD */}
-        <div className="bg-gradient-to-b from-rose-950/40 via-amber-950/20 to-black p-5 sm:p-6 rounded-3xl border-2 border-rose-500/40 shadow-xl space-y-4">
-          <div className="flex items-center justify-between border-b border-rose-500/30 pb-3">
-            <div className="flex items-center gap-2 text-rose-400 font-bold text-base sm:text-lg font-serif">
-              <User className="w-5 h-5 text-rose-400" />
-              <span>{lang === 'ne' ? 'केटीको विवरण (Bride / वधू)' : "Bride's Details"}</span>
-            </div>
-            <span className="text-xs px-2.5 py-1 bg-rose-500/20 text-rose-300 rounded-full border border-rose-400/30 font-serif">
-              ♀ वधू कुण्डली
-            </span>
-          </div>
-
-          {matchMode === 'quick' ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs text-rose-200/80 mb-1 font-serif">
-                  {lang === 'ne' ? 'केटीको नाम' : "Bride's Name"}
-                </label>
-                <input
-                  type="text"
-                  value={girlName}
-                  onChange={(e) => setGirlName(e.target.value)}
-                  className="w-full bg-black/60 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
-                  placeholder="केटीको नाम"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-rose-200/80 mb-1 font-serif">
-                    {lang === 'ne' ? 'चन्द्र राशि (Moon Sign)' : 'Moon Sign'}
-                  </label>
-                  <select
-                    value={girlRashiIdx}
-                    onChange={(e) => setGirlRashiIdx(parseInt(e.target.value, 10))}
-                    className="w-full bg-black/80 border border-rose-500/50 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
-                  >
-                    {RASHI_NAMES.map((r) => (
-                      <option key={r.index} value={r.index}>
-                        {r.symbol} {r.ne} ({r.en}) - {r.lordNe}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs text-rose-200/80 mb-1 font-serif">
-                    {lang === 'ne' ? 'जन्म नक्षत्र (Birth Nakshatra)' : 'Nakshatra'}
-                  </label>
-                  <select
-                    value={girlNakIdx}
-                    onChange={(e) => setGirlNakIdx(parseInt(e.target.value, 10))}
-                    className="w-full bg-black/80 border border-rose-500/50 rounded-xl px-3 py-2 text-sm text-rose-100 focus:outline-none focus:border-rose-400"
-                  >
-                    {NAKSHATRA_AVAKHADA_TABLE.map((n) => (
-                      <option key={n.index} value={n.index}>
-                        {n.index + 1}. {n.nameNe} ({n.nameEn}) - {n.nadi} नाडी
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs text-rose-200/80 mb-1 font-serif">
-                  {lang === 'ne' ? 'नक्षत्र चरण / पाद (Pada)' : 'Nakshatra Pada (1-4)'}
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[1, 2, 3, 4].map((padNum) => (
-                    <button
-                      key={padNum}
-                      type="button"
-                      onClick={() => setGirlPad(padNum)}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-all border ${
-                        girlPad === padNum
-                          ? 'bg-rose-600 text-white border-rose-400 shadow-md'
-                          : 'bg-black/50 text-rose-200 border-rose-900/60 hover:bg-rose-950/40'
-                      }`}
-                    >
-                      {toDevanagariDigits(padNum)} चरण
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs text-rose-200/80 mb-1">
-                  {lang === 'ne' ? 'केटीको नाम' : "Bride's Name"}
-                </label>
-                <input
-                  type="text"
-                  value={girlInput.name}
-                  onChange={(e) => setGirlInput({ ...girlInput, name: e.target.value })}
-                  className="w-full bg-black/60 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs text-rose-200/80 mb-1">
-                    {lang === 'ne' ? 'जन्म मिति' : 'Birth Date'}
-                  </label>
-                  <input
-                    type="date"
-                    value={girlInput.birthDate}
-                    onChange={(e) => setGirlInput({ ...girlInput, birthDate: e.target.value })}
-                    className="w-full bg-black/60 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-rose-200/80 mb-1">
-                    {lang === 'ne' ? 'जन्म समय' : 'Birth Time'}
-                  </label>
-                  <input
-                    type="time"
-                    value={girlInput.birthTime}
-                    onChange={(e) => setGirlInput({ ...girlInput, birthTime: e.target.value })}
-                    className="w-full bg-black/60 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs text-rose-200/80 mb-1">
-                  {lang === 'ne' ? 'जन्म स्थान' : 'Birth Place'}
-                </label>
-                <select
-                  value={girlInput.birthPlace}
-                  onChange={(e) => {
-                    const city = CITY_PRESETS.find((c) => c.nameEn === e.target.value || c.nameNe === e.target.value);
-                    if (city) {
-                      setGirlInput({
-                        ...girlInput,
-                        birthPlace: city.nameNe,
-                        latitude: city.lat,
-                        longitude: city.lon
-                      });
-                    }
-                  }}
-                  className="w-full bg-black/80 border border-rose-500/40 rounded-xl px-3 py-2 text-sm text-rose-100"
-                >
-                  <optgroup label="🇳🇵 नेपालका ७७ वटै जिल्लाहरू (All 77 Districts of Nepal)">
-                    {NEPAL_77_DISTRICTS.map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🇳🇵 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🇮🇳 भारतका प्रमुख तीर्थ तथा नगरहरू (India)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'india').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🇮🇳 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🏢 खाडी तथा मध्यपूर्व (Gulf & Middle East)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'gulf').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🏢 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="🌍 विश्वका प्रमुख देशहरू (All World Countries)">
-                    {WORLD_COUNTRIES.filter((c) => c.category === 'world_country').map((c) => (
-                      <option key={c.nameEn} value={c.nameNe}>
-                        🌍 {c.nameNe}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* RESULTS PRESENTATION SECTION */}
+      {/* RESULTS PRESENTATION SECTION — RENDERED ONLY WHEN RESULT EXISTS */}
       {milanResult && (
-        <div className="space-y-8 animate-fadeIn">
+        <div
+          id="milan-result-container"
+          ref={resultSectionRef}
+          className="space-y-8 animate-fadeIn pt-2"
+        >
           {/* ========================================================================= */}
-          {/* 1. TOP EXECUTIVE SUMMARY SCREEN (LARGE, BOLD, COLOR-CODED) */}
+          {/* 1. TOP EXECUTIVE SUMMARY SCREEN */}
           {/* ========================================================================= */}
           <div className="bg-gradient-to-b from-amber-950/90 via-black to-amber-950/70 p-6 sm:p-8 rounded-3xl border-2 border-amber-500/50 shadow-2xl relative overflow-hidden space-y-6">
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6 border-b border-amber-600/30 pb-6">
               {/* Left Score Gauge */}
               <div className="flex items-center gap-6">
                 <div className="relative w-28 h-28 sm:w-36 sm:h-36 flex items-center justify-center shrink-0">
-                  {/* Decorative background glow */}
                   <div
                     className={`absolute inset-0 rounded-full blur-xl opacity-40 ${
                       milanResult.totalPoints >= 24
@@ -614,7 +780,6 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                         : 'bg-red-600'
                     }`}
                   />
-                  {/* Circular Border Display */}
                   <div
                     className={`w-full h-full rounded-full border-4 flex flex-col items-center justify-center bg-black/80 shadow-2xl relative z-10 ${
                       milanResult.totalPoints >= 24
@@ -636,7 +801,7 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">
                     <Award className="w-3.5 h-3.5" />
-                    <span>{milanResult.percentage}% अनुकूलता</span>
+                    <span>{toDevanagariDigits(milanResult.percentage)}% अनुकूलता</span>
                   </div>
 
                   <h2
@@ -660,34 +825,49 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
               </div>
 
               {/* Action Buttons */}
-              <div className="flex sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
+              <div className="flex flex-wrap sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
                 <button
+                  type="button"
                   onClick={handleCopyReport}
-                  className="flex-1 sm:flex-initial px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs sm:text-sm transition-all"
+                  className="flex-1 sm:flex-initial px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-amber-950 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 text-xs sm:text-sm transition-all cursor-pointer"
                 >
                   <Copy className="w-4 h-4" />
                   <span>{copiedNotification ? 'प्रतिवेदन कपी भयो!' : 'प्रतिवेदन कपी गर्नुहोस्'}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={handlePrint}
-                  className="flex-1 sm:flex-initial px-4 py-2.5 bg-black/60 hover:bg-black/90 text-amber-200 border border-amber-500/40 font-bold rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm transition-all"
+                  className="flex-1 sm:flex-initial px-4 py-2.5 bg-black/60 hover:bg-black/90 text-amber-200 border border-amber-500/40 font-bold rounded-xl flex items-center justify-center gap-2 text-xs sm:text-sm transition-all cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>प्रिन्ट / PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetMatch}
+                  className="flex-1 sm:flex-initial px-4 py-2 bg-amber-950/70 hover:bg-amber-900/70 text-amber-300 border border-amber-700/50 font-semibold rounded-xl flex items-center justify-center gap-1.5 text-xs transition-all cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>नयाँ मिलान / बन्द गर्नुहोस्</span>
                 </button>
               </div>
             </div>
 
             {/* Quick Profile Comparison Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm font-serif">
-              <div className="bg-blue-950/40 p-4 rounded-2xl border border-blue-500/30 flex items-center justify-between">
+              <div className="bg-blue-950/40 p-4 rounded-2xl border border-blue-500/30 flex items-center justify-between gap-3">
                 <div>
                   <span className="text-blue-300 font-bold block text-sm sm:text-base">
                     ♂ {milanResult.boyInfo.name}
                   </span>
-                  <span className="text-blue-200/80">
+                  <span className="text-blue-200/80 block">
                     राशि: <strong>{milanResult.boyInfo.rashiNe}</strong> (स्वामी: {milanResult.boyInfo.rashiLordNe})
                   </span>
+                  {milanResult.boyInfo.lagnaNe && (
+                    <span className="text-blue-300/90 text-xs block mt-0.5">
+                      लग्न: <strong>{milanResult.boyInfo.lagnaNe}</strong>
+                    </span>
+                  )}
                 </div>
                 <div className="text-right">
                   <span className="text-blue-300 block">
@@ -697,14 +877,19 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                 </div>
               </div>
 
-              <div className="bg-rose-950/40 p-4 rounded-2xl border border-rose-500/30 flex items-center justify-between">
+              <div className="bg-rose-950/40 p-4 rounded-2xl border border-rose-500/30 flex items-center justify-between gap-3">
                 <div>
                   <span className="text-rose-300 font-bold block text-sm sm:text-base">
                     ♀ {milanResult.girlInfo.name}
                   </span>
-                  <span className="text-rose-200/80">
+                  <span className="text-rose-200/80 block">
                     राशि: <strong>{milanResult.girlInfo.rashiNe}</strong> (स्वामी: {milanResult.girlInfo.rashiLordNe})
                   </span>
+                  {milanResult.girlInfo.lagnaNe && (
+                    <span className="text-rose-300/90 text-xs block mt-0.5">
+                      लग्न: <strong>{milanResult.girlInfo.lagnaNe}</strong>
+                    </span>
+                  )}
                 </div>
                 <div className="text-right">
                   <span className="text-rose-300 block">
@@ -722,7 +907,7 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
           <div className="space-y-4">
             <div className="flex items-center gap-2 text-amber-200 font-bold text-lg sm:text-xl font-serif">
               <Sparkles className="w-5 h-5 text-amber-400" />
-              <span>मुख्य योग तथा दोषहरूको स्वचालित विश्लेषण (Important Yogas & Doshas)</span>
+              <span>मुख्य योग तथा दोषहरूको विश्लेषण (Yogas & Doshas)</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -772,8 +957,6 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                 className={`p-5 rounded-3xl border-2 shadow-xl space-y-3 ${
                   milanResult.nadiAnalysis.isNadiDosha && !milanResult.nadiAnalysis.isParihar
                     ? 'bg-red-950/50 border-red-500/60 text-red-100'
-                    : milanResult.nadiAnalysis.isParihar
-                    ? 'bg-emerald-950/50 border-emerald-500/60 text-emerald-100'
                     : 'bg-emerald-950/50 border-emerald-500/60 text-emerald-100'
                 }`}
               >
@@ -844,13 +1027,14 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                 ) : (
                   <div className="space-y-2 text-center py-2">
                     <p className="text-xs text-amber-200/80 font-serif leading-relaxed">
-                      मङ्गल दोष (लग्न, चन्द्र, शुक्र कुण्डली) को विस्तृत परीक्षणका लागि माथि <strong>"पूर्ण जन्म विवरण"</strong> ट्याब छनोट गरी समय र स्थान भर्नुहोस्।
+                      मङ्गल दोष (लग्न, चन्द्र, शुक्र कुण्डली) परीक्षणका लागि माथि <strong>"जन्म मिति र समयबाट"</strong> ट्याब प्रयोग गर्नुहोस्।
                     </p>
                     <button
-                      onClick={() => setMatchMode('full')}
-                      className="px-3 py-1.5 bg-amber-500 text-amber-950 font-bold rounded-lg text-xs hover:bg-amber-400"
+                      type="button"
+                      onClick={() => handleModeSwitch('birth')}
+                      className="px-3 py-1.5 bg-amber-500 text-amber-950 font-bold rounded-lg text-xs hover:bg-amber-400 cursor-pointer"
                     >
-                      पूर्ण विवरण भर्नुहोस्
+                      जन्म मिति र समयबाट जाँच्नुहोस्
                     </button>
                   </div>
                 )}
@@ -887,7 +1071,7 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
           </div>
 
           {/* ========================================================================= */}
-          {/* 3. DETAILED 36 GUNA TABLE (अष्टकूट विस्तृत तालिका) */}
+          {/* 3. DETAILED 36 GUNA TABLE */}
           {/* ========================================================================= */}
           <div className="bg-black/70 p-5 sm:p-7 rounded-3xl border border-amber-500/40 shadow-2xl space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-amber-600/30 pb-4">
@@ -905,11 +1089,11 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                 <thead className="bg-amber-950/80 text-amber-200 border-b border-amber-700/60 uppercase text-[11px] sm:text-xs">
                   <tr>
                     <th className="p-3 sm:p-4">कूट नाम (Koot)</th>
-                    <th className="p-3 sm:p-4 text-center">अधिकतम (Max)</th>
-                    <th className="p-3 sm:p-4 text-center">प्राप्त (Score)</th>
+                    <th className="p-3 sm:p-4 text-center">अधिकतम</th>
+                    <th className="p-3 sm:p-4 text-center">प्राप्त</th>
                     <th className="p-3 sm:p-4">वर (केटा)</th>
                     <th className="p-3 sm:p-4">वधू (केटी)</th>
-                    <th className="p-3 sm:p-4">स्थिति तथा फल (Meaning & Details)</th>
+                    <th className="p-3 sm:p-4">स्थिति तथा फल</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-amber-900/30 bg-black/40 text-amber-100">
@@ -973,7 +1157,7 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
                       </span>
                     </td>
                     <td colSpan={3} className="p-4 text-right text-xs sm:text-sm font-serif">
-                      {milanResult.verdictTitleNe} ({milanResult.percentage}%)
+                      {milanResult.verdictTitleNe} ({toDevanagariDigits(milanResult.percentage)}%)
                     </td>
                   </tr>
                 </tbody>
@@ -987,7 +1171,7 @@ ${milanResult.remediesNe.map((r, i) => `${i + 1}. ${r}`).join('\n')}
           <div className="bg-gradient-to-b from-amber-950/60 to-black p-6 sm:p-8 rounded-3xl border border-amber-500/40 shadow-xl space-y-4">
             <div className="flex items-center gap-2 text-amber-300 font-bold text-lg sm:text-xl font-serif border-b border-amber-600/30 pb-3">
               <ShieldCheck className="w-5 h-5 text-amber-400" />
-              <span>ज्योतिषीय परामर्श तथा शुभ उपायहरू (Remedies & Astrological Guidance)</span>
+              <span>ज्योतिषीय परामर्श तथा शुभ उपायहरू (Remedies & Guidance)</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

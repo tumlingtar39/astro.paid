@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -31,20 +31,23 @@ import {
   clearStoredLicenseKey,
   getOrCreateDeviceId,
   getStoredLicenseKeysList,
-} from '../../lib/deviceSecurity';
-import {
-  verifyOrActivateLicense,
   getLicenseExpiryInfo,
-  findBestActiveLicenseForDevice,
-  getAllDeviceLicenses,
   isSecretMasterKey,
-  getLocalLicensesMap,
-} from '../../lib/licenseService';
-import { UnauthorizedDeviceScreen } from './UnauthorizedDeviceScreen';
-import { AdminLicenseManager } from './AdminLicenseManager';
+} from '../../lib/deviceSecurity';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../../context/AuthContext';
-import { AuthModal } from '../common/AuthModal';
 import { useSubscription } from '../../context/SubscriptionContext';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { registerModalPreloader, recordOpenedModal, prefetchModal } from '../../utils/tabPrefetch';
+
+const AdminLicenseManager = lazyWithRetry(() =>
+  import('./AdminLicenseManager').then((m) => ({ default: m.AdminLicenseManager }))
+);
+const AuthModal = lazyWithRetry(() =>
+  import('../common/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+
+registerModalPreloader('admin', () => AdminLicenseManager.preload());
+registerModalPreloader('auth', () => AuthModal.preload());
 
 interface Props {
   children: React.ReactNode;
@@ -58,16 +61,39 @@ export const DeviceAuthGate: React.FC<Props> = ({
   children,
   language,
 }) => {
-  const { currentUser, isAdmin, openAuthModal, loginAsSuperAdmin } = useAuth();
+  const { currentUser, isAdmin, isAuthModalOpen, openAuthModal, loginAsSuperAdmin } = useAuth();
   const { isSubscribed, openSubscriptionModal, redeemCodeAsync } = useSubscription();
   
   const [authStatus, setAuthStatus] = useState<'INITIALIZING' | 'VERIFYING' | 'AUTHORIZED' | 'UNAUTHORIZED'>(() => {
-    if (typeof window === 'undefined') return 'INITIALIZING';
+    if (typeof window === 'undefined') return 'AUTHORIZED';
     try {
-      const isOwner = localStorage.getItem(OWNER_MASTER_STORAGE_KEY) === 'true' || getStoredLicenseKey() === '2M2DU6HKX9';
+      const storedKey = getStoredLicenseKey();
+      const isOwner = localStorage.getItem(OWNER_MASTER_STORAGE_KEY) === 'true' || storedKey === '2M2DU6HKX9';
       if (isOwner) return 'AUTHORIZED';
+      if (storedKey) {
+        const rawList = localStorage.getItem('__jyotish_local_licenses_db__');
+        if (rawList) {
+          const parsed = JSON.parse(rawList);
+          const devId = getOrCreateDeviceId().deviceId;
+          const match = Array.isArray(parsed)
+            ? parsed.find(
+                (l: any) =>
+                  typeof l?.licenseKey === 'string' &&
+                  l.licenseKey.toUpperCase() === storedKey.toUpperCase()
+              )
+            : null;
+          if (
+            match &&
+            match.authorizedDeviceId === devId &&
+            match.status === 'active' &&
+            (!match.expiresAt || new Date(match.expiresAt).getTime() > Date.now())
+          ) {
+            return 'AUTHORIZED';
+          }
+        }
+      }
     } catch (_e) {}
-    return 'INITIALIZING';
+    return 'VERIFYING';
   });
   const [authResult, setAuthResult] = useState<DeviceAuthorizationResult | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(() => {
@@ -87,18 +113,20 @@ export const DeviceAuthGate: React.FC<Props> = ({
   const [isManualSubmitting, setIsManualSubmitting] = useState(false);
 
   const [copiedLinkKey, setCopiedLinkKey] = useState<string | null>(null);
+  const lastVerifiedSignatureRef = useRef<string>('');
 
   const isNepali = language === 'ne';
 
   // Refresh list of all keys belonging to this physical device
   const refreshDeviceLicenses = useCallback(async () => {
     try {
+      const { getAllDeviceLicenses } = await import('../../lib/licenseService');
       const list = await getAllDeviceLicenses();
       setDeviceLicenses(list);
     } catch (_e) {}
   }, []);
 
-  // Perform full verification
+  // Perform full verification (stable deps; no activeKey loop)
   const performVerification = useCallback(async (keyToTest?: string, custName?: string, custPhone?: string) => {
     // 0. If this physical device is the Owner Master Device or User is already Super Admin:
     const isOwnerMasterDevice = typeof window !== 'undefined' && (
@@ -107,15 +135,8 @@ export const DeviceAuthGate: React.FC<Props> = ({
     );
 
     if (isAdmin || (currentUser?.email && currentUser.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) || isOwnerMasterDevice) {
-      if (!isAdmin) {
-        try {
-          await loginAsSuperAdmin('2m2du6hkx9');
-        } catch (_e) {}
-      }
       setAuthStatus('AUTHORIZED');
-      if (!activeKey) {
-        setActiveKey('2M2DU6HKX9');
-      }
+      setActiveKey((prev) => prev || '2M2DU6HKX9');
       return;
     }
 
@@ -145,6 +166,12 @@ export const DeviceAuthGate: React.FC<Props> = ({
       }
       return;
     }
+
+    const {
+      verifyOrActivateLicense,
+      findBestActiveLicenseForDevice,
+      getLocalLicensesMap,
+    } = await import('../../lib/licenseService');
 
     // If no key provided in URL or storage, check if there are other keys previously authorized on this device
     if (!effectiveKey) {
@@ -252,17 +279,43 @@ export const DeviceAuthGate: React.FC<Props> = ({
       }
       refreshDeviceLicenses();
     }
-  }, [currentUser, isAdmin, loginAsSuperAdmin, refreshDeviceLicenses, activeKey]);
+  }, [currentUser, isAdmin, loginAsSuperAdmin, refreshDeviceLicenses]);
 
   useEffect(() => {
-    performVerification();
-    refreshDeviceLicenses();
+    const urlKey = extractLicenseKeyFromUrl();
+    const signature = `${currentUser?.email || ''}:${isAdmin ? '1' : '0'}:${getStoredLicenseKey() || ''}:${urlKey || ''}`;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
 
-    // Listen to online / offline events
+    if (lastVerifiedSignatureRef.current !== signature) {
+      lastVerifiedSignatureRef.current = signature;
+      if (urlKey) {
+        void performVerification();
+      } else {
+        const win = window as any;
+        if (typeof win.requestIdleCallback === 'function') {
+          idleId = win.requestIdleCallback(() => {
+            void performVerification();
+          }, { timeout: 1400 });
+        } else {
+          timerId = setTimeout(() => {
+            void performVerification();
+          }, 950);
+        }
+      }
+    }
+
+    // Listen to online events
     const handleOnline = () => performVerification();
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, [performVerification, refreshDeviceLicenses]);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      if (idleId !== null && typeof (window as any).cancelIdleCallback === 'function') {
+        (window as any).cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [performVerification, currentUser?.email, isAdmin]);
 
   const handleManualKeySubmit = async (newKey: string, custName?: string, custPhone?: string) => {
     const clean = (newKey || '').trim().toUpperCase().replace(/[\s\-_]/g, '');
@@ -342,118 +395,10 @@ export const DeviceAuthGate: React.FC<Props> = ({
   );
   const expiryInfo = getLicenseExpiryInfo(authResult?.license);
 
-  // 1. Initializing / Verifying state with stored key
-  if (authStatus === 'INITIALIZING' || (authStatus === 'VERIFYING' && !activeKey)) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4">
-        <div className="text-center space-y-4">
-          <div className="relative inline-block">
-            <div className="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 animate-pulse shadow-xl">
-              <KeyRound className="w-8 h-8" />
-            </div>
-            <div className="absolute -bottom-1 -right-1 p-1 rounded-full bg-slate-900 border border-amber-500 text-amber-400">
-              <Loader2 className="w-4 h-4 animate-spin" />
-            </div>
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-amber-300">
-              {isNepali ? 'इजाजतपत्र प्रमाणीकरण हुँदैछ...' : 'Verifying Device License...'}
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {isNepali ? 'कृपया केही सेकेन्ड पर्खनुहोस्' : 'Please wait a moment'}
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // 2. Render Main Application with appropriate status bar and modals
+  // Render Main Application immediately without blocking startup behind a network verification spinner
   return (
     <div className="relative min-h-screen">
-      {/* Top Status Bar */}
-      {isDeviceAuthorized ? (
-        /* Authorized Status Bar - Compact, Consolidated & Clean */
-        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950/70 border-b border-amber-500/20 px-3 sm:px-6 py-1 text-xs text-slate-300 flex items-center justify-between shadow-xs z-30 relative backdrop-blur-xs">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-            <span className="text-[11px] font-medium text-amber-200/90 font-serif truncate">
-              {isNepali ? 'ॐ श्री गणेशाय नमः | वैदिक ज्योतिष' : 'Om Sri Ganeshaya Namah | Vaidik Jyotish'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Unified Hub Button - Consolidates Trusted Device, Key, Plan, and Admin controls */}
-            <button
-              onClick={() => setShowDeviceHubModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-emerald-950/90 via-slate-900 to-amber-950/80 hover:from-emerald-900 hover:to-amber-900 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
-              title={isNepali ? 'सुरक्षित उपकरण एवं इजाजतपत्र केन्द्र' : 'Trusted Device & License Hub'}
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="font-bold">
-                {isNepali ? 'सुरक्षित उपकरण' : 'Trusted Device'}
-              </span>
-              <span className="text-slate-500">•</span>
-              <span className="font-mono text-amber-300 text-[10px]">
-                {isSecretMasterKey(authResult?.licenseKey || activeKey || '')
-                  ? (isNepali ? 'मास्टर (Admin)' : 'MASTER (Admin)')
-                  : (authResult?.licenseKey || activeKey || '').slice(0, 10)}
-              </span>
-              <ChevronDown className="w-3 h-3 text-emerald-400/80 shrink-0 ml-0.5" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* Free Mode Top Bar with Quick Activation and WhatsApp link */
-        <div className="bg-gradient-to-r from-amber-950/90 via-slate-950 to-stone-900 border-b border-amber-500/30 px-3 sm:px-6 py-1.5 text-xs text-amber-200 flex items-center justify-between shadow-sm z-30 relative">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold">
-              <Sparkles className="w-3 h-3 text-amber-400" />
-              {isNepali ? 'निःशुल्क संस्करण (Free Mode)' : 'Free Mode'}
-            </span>
-            <span className="hidden md:inline text-amber-400/70 text-[11px]">
-              {isNepali ? '• १७ कुण्डली र वार्षिक फलितका लागि कोड आवश्यक छ' : '• 17 Kundali & Yearly Phalit require license code'}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Quick Activate Code Button */}
-            <button
-              onClick={() => setShowActivateKeyModal(true)}
-              className="px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 shadow-sm transition cursor-pointer"
-            >
-              <KeyRound className="w-3 h-3" />
-              <span>{isNepali ? '🔑 कोड हाल्नुहोस्' : 'Enter Code'}</span>
-            </button>
-
-            {/* WhatsApp Request Link */}
-            <a
-              href={`https://wa.me/9779863991384?text=${encodeURIComponent(`नमस्ते पण्डित ज्यू! मलाई ज्योतिष एपको १७ कुण्डली र फलित सुविधाहरू अनलक गर्न आधिकारिक कोड (Key) चाहिएको छ। Device ID: ${getOrCreateDeviceId().deviceId}`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer"
-            >
-              <PhoneCall className="w-3 h-3" />
-              <span>{isNepali ? '💬 ह्वाट्सएप: ९८६३९९१३८४' : 'WhatsApp'}</span>
-            </a>
-
-            {/* Admin Login / Manage */}
-            <button
-              onClick={() => {
-                if (isAdmin) {
-                  setIsAdminOpen(true);
-                } else {
-                  openAuthModal();
-                }
-              }}
-              className="px-2 py-1 rounded-md text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
-            >
-              <User className="w-3 h-3 text-amber-400" />
-              <span className="hidden sm:inline">{isAdmin ? (isNepali ? 'व्यवस्थापन (Admin)' : 'Admin') : (isNepali ? 'लगइन' : 'Login')}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Top Status Bar removed as requested - Clean and unobstructed */}
 
       {/* Renewal Notification Bar (Shown ONLY for Simple / VIP / VVIP when expiring soon; NEVER for Lifetime) */}
       {!expiryInfo.isLifetime && expiryInfo.shouldShowRenewNotice && (
@@ -566,7 +511,10 @@ export const DeviceAuthGate: React.FC<Props> = ({
               {/* Admin Panel Button (if admin) */}
               {isAdmin && (
                 <button
+                  onPointerDown={() => prefetchModal('admin')}
+                  onMouseEnter={() => prefetchModal('admin')}
                   onClick={() => {
+                    recordOpenedModal('admin');
                     setShowDeviceHubModal(false);
                     setIsAdminOpen(true);
                   }}
@@ -622,7 +570,9 @@ export const DeviceAuthGate: React.FC<Props> = ({
                   <div className="text-left">
                     <div className="text-xs font-bold">{isNepali ? 'ग्राहक विवरण एवं प्रोफाइल' : 'Customer Account & Profile'}</div>
                     <div className="text-[10px] text-slate-400">
-                      {currentUser ? (currentUser.customerName || currentUser.displayName || currentUser.email) : (isNepali ? 'खाता हेर्नुहोस् वा लगइन गर्नुहोस्' : 'View account or login')}
+                      {currentUser?.email
+                        ? (currentUser.displayName ? `${currentUser.displayName} (${currentUser.email})` : currentUser.email)
+                        : (isNepali ? 'Gmail बाट लगइन गर्नुहोस्' : 'Sign in with Gmail')}
                     </div>
                   </div>
                 </div>
@@ -704,20 +654,6 @@ export const DeviceAuthGate: React.FC<Props> = ({
           </div>
         </div>
       )}
-
-      {/* Admin Panel Modal */}
-      <AdminLicenseManager
-        isOpen={isAdminOpen}
-        onClose={() => setIsAdminOpen(false)}
-        language={language}
-        onSelectLicenseToUse={handleAdminSelectLicense}
-      />
-
-      {/* Global Auth Modal for Login & Account Switch */}
-      <AuthModal
-        language={language}
-        onOpenAdminPanel={() => setIsAdminOpen(true)}
-      />
 
       {/* Multi-Key Switcher Modal for Customer Device */}
       {showMultiKeyModal && (
@@ -842,19 +778,27 @@ export const DeviceAuthGate: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Admin License Manager Modal */}
-      <AdminLicenseManager
-        isOpen={isAdminOpen}
-        onClose={() => setIsAdminOpen(false)}
-        language={language}
-        onSelectLicenseToUse={handleAdminSelectLicense}
-      />
+      {/* Admin License Manager Modal (Lazy loaded only when opened) */}
+      {isAdminOpen && (
+        <Suspense fallback={null}>
+          <AdminLicenseManager
+            isOpen={isAdminOpen}
+            onClose={() => setIsAdminOpen(false)}
+            language={language}
+            onSelectLicenseToUse={handleAdminSelectLicense}
+          />
+        </Suspense>
+      )}
 
-      {/* User / Customer Profile Auth Modal */}
-      <AuthModal
-        language={language}
-        onOpenAdminPanel={() => setIsAdminOpen(true)}
-      />
+      {/* User / Customer Profile Auth Modal (Lazy loaded only when opened) */}
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            language={language}
+            onOpenAdminPanel={() => setIsAdminOpen(true)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

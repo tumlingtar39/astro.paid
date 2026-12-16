@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { KundaliResult, KundaliInput, Language, YearlyPredictionResult } from '../../types';
 import { generateYearlyPrediction, toNepaliDigits } from '../../utils/yearlyPhalitEngine';
+import { getNavagrahaMantraByNameNe } from '../../data/navagrahaMantras';
+import { toDevanagariDigits } from '../../utils/panchang';
 import {
   Calendar,
   Sparkles,
@@ -65,10 +67,24 @@ export const YearlyPredictionSection: React.FC<YearlyPredictionSectionProps> = (
     currentRealYear + 10
   ];
 
-  // Handle Ask AI Consultation
+  // Handle Ask AI Consultation with offline local reading fallback
   const handleAskAI = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customQuestion.trim()) return;
+
+    const buildOfflineAnswer = () => {
+      if (lang === 'ne') {
+        const remedies = (prediction.yearlyRemediesNe || []).slice(0, 3).map((r) => `• ${r}`).join('\n');
+        return `अफलाइन ज्योतिषीय सारांश (वर्ष ${prediction.yearAD} AD / वि.सं. ${toNepaliDigits(prediction.yearBS)} BS):\n\nप्रश्न: "${customQuestion}"\n\n• सक्रिय दशा: ${prediction.dashaInfo.mahadashaNe} महादशा (${prediction.dashaInfo.antardashaNe} अन्तर्दशा)\n• वार्षिक विश्लेषण: ${prediction.overallSummaryNe}\n\nप्रमुख वैदिक उपाय:\n${remedies}`;
+      }
+      const remedies = (prediction.yearlyRemediesEn || []).slice(0, 3).map((r) => `• ${r}`).join('\n');
+      return `Offline Astrological Summary (Year ${prediction.yearAD} AD / BS ${prediction.yearBS}):\n\nQuestion: "${customQuestion}"\n\n• Active Dasha: ${prediction.dashaInfo.mahadashaEn} Mahadasha (${prediction.dashaInfo.antardashaEn} Antardasha)\n• Summary: ${prediction.overallSummaryEn}\n\nRecommended Remedies:\n${remedies}`;
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setAiAnswer(buildOfflineAnswer());
+      return;
+    }
 
     setIsAiLoading(true);
     setAiAnswer(null);
@@ -95,19 +111,11 @@ export const YearlyPredictionSection: React.FC<YearlyPredictionSectionProps> = (
       if (data.reply) {
         setAiAnswer(data.reply);
       } else {
-        setAiAnswer(
-          lang === 'ne'
-            ? 'ज्योतिषीय विश्लेषण प्राप्त भयो। वर्ष ' + prediction.yearAD + ' मा ग्रहगोचर तपाईँको अनुकूल रहनेछ।'
-            : `Astrological consultation completed for year ${prediction.yearAD}.`
-        );
+        setAiAnswer(buildOfflineAnswer());
       }
     } catch (err) {
       console.error(err);
-      setAiAnswer(
-        lang === 'ne'
-          ? 'परामर्श सेवामा प्राविधिक समस्या आयो। कृपया पुनः प्रयास गर्नुहोस्।'
-          : 'Consultation service delayed. Please try again.'
-      );
+      setAiAnswer(buildOfflineAnswer());
     } finally {
       setIsAiLoading(false);
     }
@@ -671,15 +679,18 @@ export const YearlyPredictionSection: React.FC<YearlyPredictionSectionProps> = (
 
               <div className="p-4 bg-amber-900/30 border border-amber-800/50 rounded-xl space-y-2">
                 <h4 className="font-serif font-bold text-sm text-amber-100">
-                  {lang === 'ne' ? 'वार्षिक ग्रहशान्ति एवं शुभ मन्त्र:' : 'Annual Planetary Shanti Mantra:'}
+                  {lang === 'ne' ? 'वार्षिक ग्रहशान्ति एवं तान्त्रिक/वैदिक मन्त्र:' : 'Annual Planetary Shanti Mantra:'}
                 </h4>
                 <p className="text-amber-200/90 leading-relaxed">
                   {lang === 'ne'
-                    ? `${prediction.dashaInfo.mahadashaNe} ग्रहको बीज मन्त्र नित्य १०८ पटक जप गर्नुहोला।`
-                    : `Chant the Beej Mantra of ${prediction.dashaInfo.mahadashaEn} 108 times daily.`}
+                    ? `${prediction.dashaInfo.mahadashaNe} को शास्त्रीय जप संख्या: ${toDevanagariDigits(getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountMool.toLocaleString('en-IN'))} (कलियुग ४ गुणा: ${toDevanagariDigits(getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountKaliyuga.toLocaleString('en-IN'))})`
+                    : `Japa Count for ${prediction.dashaInfo.mahadashaEn}: ${getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountMool.toLocaleString()} (Kaliyuga 4x: ${getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).japaCountKaliyuga.toLocaleString()})`}
                 </p>
                 <div className="text-[11px] text-amber-300 font-mono bg-black/60 p-2 rounded border border-amber-700/50">
-                  ॐ ह्रां ह्रीं ह्रौं सः {prediction.dashaInfo.mahadashaNe === 'सूर्य' ? 'सूर्याय' : prediction.dashaInfo.mahadashaNe === 'चन्द्रमा' ? 'चन्द्रमसे' : prediction.dashaInfo.mahadashaNe === 'मंगल' ? 'भौमाय' : prediction.dashaInfo.mahadashaNe === 'बुध' ? 'बुधाय' : prediction.dashaInfo.mahadashaNe === 'बृहस्पति' ? 'गुरवे' : prediction.dashaInfo.mahadashaNe === 'शुक्र' ? 'शुक्राय' : prediction.dashaInfo.mahadashaNe === 'शनि' ? 'शनैश्चराय' : prediction.dashaInfo.mahadashaNe === 'राहु' ? 'राहवे' : 'केतवे'} नमः
+                  {getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).tantrikMantra}
+                </div>
+                <div className="text-[11px] text-amber-200/85 font-serif bg-black/40 p-2 rounded border border-amber-800/40">
+                  {getNavagrahaMantraByNameNe(prediction.dashaInfo.mahadashaNe).vaidikMantra}
                 </div>
               </div>
             </div>

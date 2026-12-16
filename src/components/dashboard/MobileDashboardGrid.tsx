@@ -1,44 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import {
-  Sparkles,
-  BookOpen,
-  Heart,
-  Compass,
-  Calendar,
-  MessageSquare,
-  Crown,
-  Sun,
-  Moon,
-  Globe,
-  User,
   Phone,
-  Share2,
   FileText,
-  ShieldCheck,
-  Info,
   ExternalLink,
   X,
   Search,
-  CheckCircle2,
-  Lock,
-  ChevronRight,
-  Clock,
   Flame,
-  Scale,
-  Settings,
 } from 'lucide-react';
-import { Language, KundaliResult, KundaliInput } from '../../types';
+import { Language } from '../../types';
 import { PANDIT_INFO } from '../../data/astrologyData';
-import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
-import { useSubscription } from '../../context/SubscriptionContext';
-import { useAccessibility } from '../../context/AccessibilityContext';
+import { prefetchTab, prefetchModal, registerModalPreloader, recordOpenedModal } from '../../utils/tabPrefetch';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import type { PujaSubMenu } from '../../utils/pujaEngine';
+
+const GotrawaliExplorer = lazyWithRetry(() =>
+  import('../GotrawaliSection').then((m) => ({ default: m.GotrawaliExplorer }))
+);
+const MantraExplorer = lazyWithRetry(() =>
+  import('../MantraSection').then((m) => ({ default: m.MantraExplorer }))
+);
+const SankalpaGenerator = lazyWithRetry(() =>
+  import('../common/SankalpaGenerator').then((m) => ({ default: m.SankalpaGenerator }))
+);
+
+registerModalPreloader('gotra', () => GotrawaliExplorer.preload());
+registerModalPreloader('mantra', () => MantraExplorer.preload());
+registerModalPreloader('sankalpa', () => SankalpaGenerator.preload());
 
 interface MobileDashboardGridProps {
   lang: Language;
   setLang: (lang: Language) => void;
   activeTab: string;
   onSelectTab: (tabId: string) => void;
+  onOpenPathBook?: (subMenu: PujaSubMenu | null) => void;
   onOpenVisitingCard: () => void;
   onOpenAuthModal?: () => void;
   onOpenSubscriptionModal?: () => void;
@@ -61,69 +55,39 @@ const RASHI_LETTERS = [
   { rashiNe: 'मीन', rashiEn: 'Pisces', letters: 'दी, दू, थ, झ, ञ, दे, दो, चा, ची', lord: 'बृहस्पति (Jupiter)', symbol: '♓' },
 ];
 
-// Vedic Gotra and Pravara data
-const GOTRA_LIST = [
-  { gotra: 'कश्यप', pravara: 'कश्यप, अवत्सार, असित (त्रिप्रवर)', rishi: 'कश्यप ऋषि', veda: 'शुक्ल यजुर्वेद / सामवेद' },
-  { gotra: 'भारद्वाज', pravara: 'आङ्गिरस, बार्हस्पत्य, भारद्वाज (त्रिप्रवर)', rishi: 'भारद्वाज ऋषि', veda: 'शुक्ल यजुर्वेद' },
-  { gotra: 'वशिष्ठ', pravara: 'वशिष्ठ, शक्ति, पराशर (त्रिप्रवर)', rishi: 'वशिष्ठ ऋषि', veda: 'ऋग्वेद / यजुर्वेद' },
-  { gotra: 'विश्वामित्र', pravara: 'विश्वामित्र, देवरात, औदल (त्रिप्रवर)', rishi: 'विश्वामित्र ऋषि', veda: 'सामवेद' },
-  { gotra: 'गौतम', pravara: 'आङ्गिरस, आयस्य, गौतम (त्रिप्रवर)', rishi: 'गौतम ऋषि', veda: 'सामवेद' },
-  { gotra: 'अत्रि', pravara: 'अत्रि, अर्चननस, श्यावाश्व (त्रिप्रवर)', rishi: 'अत्रि ऋषि', veda: 'ऋग्वेद' },
-  { gotra: 'उपमन्यु', pravara: 'वशिष्ठ, इन्द्रप्रमद, आभरण (त्रिप्रवर)', rishi: 'उपमन्यु ऋषि', veda: 'यजुर्वेद' },
-  { gotra: 'कौडिन्य', pravara: 'वशिष्ठ, मैत्रावरुण, कौण्डिन्य (त्रिप्रवर)', rishi: 'कौण्डिन्य ऋषि', veda: 'शुक्ल यजुर्वेद' },
-  { gotra: 'गर्ग', pravara: 'आङ्गिरस, गार्ग्य, सैत्य (त्रिप्रवर)', rishi: 'गर्ग ऋषि', veda: 'यजुर्वेद' },
-  { gotra: 'शाण्डिल्य', pravara: 'शाण्डिल्य, असित, देवल (त्रिप्रवर)', rishi: 'शाण्डिल्य ऋषि', veda: 'सामवेद' },
-  { gotra: 'घृतकौशिक', pravara: 'कुशिक, गाधि, विश्वामित्र (त्रिप्रवर)', rishi: 'कुशिक ऋषि', veda: 'यजुर्वेद' },
-  { gotra: 'पराशर', pravara: 'वशिष्ठ, शक्ति, पराशर (त्रिप्रवर)', rishi: 'पराशर ऋषि', veda: 'यजुर्वेद' },
-];
-
 export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
   lang,
   setLang,
   activeTab,
   onSelectTab,
+  onOpenPathBook,
   onOpenVisitingCard,
   onOpenAuthModal,
   onOpenSubscriptionModal,
   isCompact = false,
 }) => {
-  const { isDark, toggleTheme } = useTheme();
-  const { currentUser, isAdmin, openAuthModal } = useAuth();
-  const { isSubscribed, openSubscriptionModal } = useSubscription();
-  const { openSettings } = useAccessibility();
-
   // Active knowledge / utility modals
   const [activeModal, setActiveModal] = useState<
-    'rashi' | 'gotra' | 'sankalpa' | 'mantra' | 'muhurat' | 'privacy' | 'terms' | 'contact' | 'share' | null
+    'rashi' | 'gotra' | 'sankalpa' | 'mantra' | 'muhurat' | 'contact' | null
   >(null);
 
-  const [rashiSearch, setRashiSearch] = useState('');
-  const [gotraSearch, setGotraSearch] = useState('');
-  const [copiedShare, setCopiedShare] = useState(false);
-
-  const handleShareApp = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: lang === 'ne' ? 'वैदिक ज्योतिष गुरु' : 'Baidik Jyotish Guru',
-        text: 'वैदिक ज्योतिष गुरु (Baidik Jyotish Guru) - सम्पूर्ण वैदिक कुण्डली, दशा, पञ्चाङ्ग, राशिफल तथा फलादेश।',
-        url: window.location.href,
-      }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedShare(true);
-      setTimeout(() => setCopiedShare(false), 2500);
+  const openKnowledgeModal = (
+    modal: 'rashi' | 'gotra' | 'sankalpa' | 'mantra' | 'muhurat' | 'contact'
+  ) => {
+    if (modal === 'gotra' || modal === 'sankalpa' || modal === 'mantra') {
+      prefetchModal(modal);
+      recordOpenedModal(modal);
     }
+    setActiveModal(modal);
   };
+
+  const [rashiSearch, setRashiSearch] = useState('');
 
   const filteredRashi = RASHI_LETTERS.filter(
     (r) =>
       r.rashiNe.includes(rashiSearch) ||
       r.rashiEn.toLowerCase().includes(rashiSearch.toLowerCase()) ||
       r.letters.includes(rashiSearch)
-  );
-
-  const filteredGotra = GOTRA_LIST.filter(
-    (g) => g.gotra.includes(gotraSearch) || g.rishi.includes(gotraSearch)
   );
 
   return (
@@ -144,6 +108,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
           {/* 1. Kundali */}
           <button
+            onPointerDown={() => prefetchTab('kundali')}
+            onMouseEnter={() => prefetchTab('kundali')}
             onClick={() => onSelectTab('kundali')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'kundali'
@@ -164,6 +130,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 2. Dasha (दशा - विंशोत्तरी, त्रिभागी, योगिनी) right next to Kundali */}
           <button
+            onPointerDown={() => prefetchTab('dasha')}
+            onMouseEnter={() => prefetchTab('dasha')}
             onClick={() => onSelectTab('dasha')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'dasha'
@@ -184,6 +152,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 3. 17 Kundali & Traditional Cheena Print */}
           <button
+            onPointerDown={() => prefetchTab('china17')}
+            onMouseEnter={() => prefetchTab('china17')}
             onClick={() => onSelectTab('china17')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'china17'
@@ -207,6 +177,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 4. Kundali Milan */}
           <button
+            onPointerDown={() => prefetchTab('milan')}
+            onMouseEnter={() => prefetchTab('milan')}
             onClick={() => onSelectTab('milan')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'milan'
@@ -227,6 +199,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 5. Panchang & Rashifal */}
           <button
+            onPointerDown={() => prefetchTab('rashifal')}
+            onMouseEnter={() => prefetchTab('rashifal')}
             onClick={() => onSelectTab('rashifal')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'rashifal'
@@ -247,6 +221,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 6. China Phalit (Predictions) */}
           <button
+            onPointerDown={() => prefetchTab('phalit')}
+            onMouseEnter={() => prefetchTab('phalit')}
             onClick={() => onSelectTab('phalit')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'phalit'
@@ -270,6 +246,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 7. Numerology (अंकशास्त्र) */}
           <button
+            onPointerDown={() => prefetchTab('numerology')}
+            onMouseEnter={() => prefetchTab('numerology')}
             onClick={() => onSelectTab('numerology')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'numerology'
@@ -292,6 +270,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* 8. Vastu Shastra */}
           <button
+            onPointerDown={() => prefetchTab('vastu')}
+            onMouseEnter={() => prefetchTab('vastu')}
             onClick={() => onSelectTab('vastu')}
             className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square ${
               activeTab === 'vastu'
@@ -312,24 +292,69 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         </div>
       </section>
 
-      {/* Category 2: ज्ञान (Knowledge & Vedic Wisdom) */}
+      {/* Category 2: कर्मकाण्ड एवं पूजा संस्कार (Pure Karmakanda & Rituals) */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs sm:text-sm font-bold tracking-wider text-[#d97706] dark:text-amber-500 uppercase font-sans flex items-center gap-1.5">
-            <span className="w-1.5 h-3.5 bg-[#d97706] rounded-full inline-block" />
-            <span>{lang === 'ne' ? 'ज्ञान' : 'Wisdom'}</span>
+          <h2 className="text-xs sm:text-sm font-bold tracking-wider text-orange-600 dark:text-orange-400 uppercase font-sans flex items-center gap-1.5">
+            <span className="w-1.5 h-3.5 bg-orange-500 rounded-full inline-block" />
+            <span>{lang === 'ne' ? 'कर्मकाण्ड एवं संस्कार' : 'Karmakanda & Rituals'}</span>
           </h2>
           <span className="text-[11px] text-stone-500 dark:text-stone-400">
-            {lang === 'ne' ? 'वैदिक ज्ञान र सन्दर्भ' : 'Vedic Reference'}
+            {lang === 'ne' ? 'पूजा, हवन र विवाह विधि' : 'Puja, Havan & Ceremonies'}
           </span>
         </div>
 
-        {/* 4-Column Grid for Knowledge Items */}
         <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
-          {/* Sankalpa */}
+          {/* 1. Karmakanda (10 pure Karmakanda rituals only) */}
           <button
-            onClick={() => setActiveModal('sankalpa')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
+            onPointerDown={() => prefetchTab('puja')}
+            onMouseEnter={() => prefetchTab('puja')}
+            onClick={() => onSelectTab('puja')}
+            className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square cursor-pointer ${
+              activeTab === 'puja'
+                ? 'bg-orange-950/80 border-2 border-orange-500 shadow-md ring-2 ring-orange-400/30'
+                : 'bg-gradient-to-b from-amber-950/70 via-stone-900/90 to-orange-950/40 border border-orange-700/50 shadow-md hover:border-orange-400 active:scale-95'
+            }`}
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-gradient-to-br from-orange-900/60 to-amber-800/40 border border-orange-600/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <Flame className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'कर्मकाण्ड' : 'Karmakanda'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-orange-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? 'अग्नि • रूद्री • सप्तशती' : 'Agni • Rudri • Saptashati'}
+            </span>
+          </button>
+
+          {/* 2. Vivaha & Bratabandha Mahur / Lagna Writing */}
+          <button
+            onPointerDown={() => prefetchTab('mahur')}
+            onMouseEnter={() => prefetchTab('mahur')}
+            onClick={() => onSelectTab('mahur')}
+            className={`group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl transition-all duration-200 text-center relative aspect-[1/1.08] sm:aspect-square cursor-pointer ${
+              activeTab === 'mahur'
+                ? 'bg-red-950/80 border-2 border-red-500 shadow-md ring-2 ring-red-400/30'
+                : 'bg-gradient-to-b from-amber-950/70 via-stone-900/90 to-red-950/40 border border-red-800/40 shadow-md hover:border-red-400 active:scale-95'
+            }`}
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-gradient-to-br from-red-900/50 to-amber-800/30 border border-red-700/40 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
+            </div>
+            <span className="text-[11px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'माहुर / लग्न' : 'Mahur / Lagna'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-amber-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? 'विवाह / व्रतबन्ध' : 'Vivaha / Bratabandha'}
+            </span>
+          </button>
+
+          {/* 3. Sankalpa */}
+          <button
+            onPointerDown={() => prefetchModal('sankalpa')}
+            onMouseEnter={() => prefetchModal('sankalpa')}
+            onClick={() => openKnowledgeModal('sankalpa')}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
           >
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
               <span className="text-xl sm:text-2xl">📿</span>
@@ -337,21 +362,150 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
               {lang === 'ne' ? 'संकल्प' : 'Sankalpa'}
             </span>
+            <span className="text-[8.5px] sm:text-[9px] text-amber-300/80 font-medium mt-0.5 hidden sm:block">
+              {lang === 'ne' ? 'नित्य / बृहत् संकल्प' : 'Vedic Sankalpa'}
+            </span>
           </button>
 
-          {/* Mantra */}
+          {/* 4. Mantra */}
           <button
-            onClick={() => setActiveModal('mantra')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
+            onPointerDown={() => prefetchModal('mantra')}
+            onMouseEnter={() => prefetchModal('mantra')}
+            onClick={() => openKnowledgeModal('mantra')}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
           >
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-red-950/60 border border-red-700/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform text-red-400 font-serif font-bold text-xl sm:text-2xl">
               ॐ
             </div>
             <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'मन्त्र' : 'Mantra'}
+              {lang === 'ne' ? 'मन्त्र / जप' : 'Mantras'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-amber-300/80 font-medium mt-0.5 hidden sm:block">
+              {lang === 'ne' ? '१०८ डिजिटल माला' : '108 Japa Mala'}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* Category 3: भागवत, गीता, मण्डप र मण्डल चक्र (Outside Karmakanda) */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-xs sm:text-sm font-bold tracking-wider text-rose-700 dark:text-rose-400 uppercase font-sans flex items-center gap-1.5">
+            <span className="w-1.5 h-3.5 bg-rose-500 rounded-full inline-block" />
+            <span>{lang === 'ne' ? 'भागवत, गीता, मण्डप र मण्डल चक्र' : 'Bhagavata, Gita, Mandap & Chakra'}</span>
+          </h2>
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+            {lang === 'ne' ? 'पुराण, ग्रन्थ, मण्डप एवं चक्र' : 'Puranas, Mandap & Chakra'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
+          {/* 1. Srimad Bhagavata Mahapurana */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('bhagavataMahapurana') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-950/75 via-stone-900/90 to-rose-950/45 border border-rose-700/50 shadow-md hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-rose-950/70 border border-rose-600/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">📖</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'भागवत महापुराण' : 'Bhagavata'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-rose-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? '१२ स्कन्ध / ३३५ अ.' : '12 Skandhas'}
             </span>
           </button>
 
+          {/* 2. Saptah Mandap Puja */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('saptahMandap') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-950/70 via-stone-900/90 to-teal-950/45 border border-teal-700/50 shadow-md hover:border-teal-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-teal-950/60 border border-teal-700/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">🏛️</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'सप्ताह मण्डप पूजा' : 'Mandap Puja'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-teal-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? 'सर्वतोभद्र / १७ क्रम' : 'Saptah Vidhi'}
+            </span>
+          </button>
+
+          {/* 3. Shrimad Bhagavad Gita */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('bhagavadGita') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-950/70 via-stone-900/90 to-amber-950/50 border border-amber-700/50 shadow-md hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">🪷</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'भगवद्गीता' : 'Bhagavad Gita'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-amber-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? '१८ अध्याय' : '18 Chapters'}
+            </span>
+          </button>
+
+          {/* 4. Mandal Chakra Gyan */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('mandalChakra') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-amber-950/70 via-stone-900/90 to-purple-950/45 border border-purple-700/50 shadow-md hover:border-purple-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-purple-950/60 border border-purple-700/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">☸️</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'चक्र मण्डल' : 'Mandal Chakra'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-purple-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? 'सर्वतोभद्र / कुण्ड / यन्त्र' : 'Yantras & Kundas'}
+            </span>
+          </button>
+
+          {/* 5. Why? — Hinduism & Science */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('hinduDharmaVigyana') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-indigo-950/45 border border-indigo-800/45 shadow-md hover:border-indigo-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-indigo-950/60 border border-indigo-700/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">🔬</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'धर्म र विज्ञान' : 'Dharma & Science'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-indigo-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? 'किन? (५५ प्रश्न)' : 'Why? (55 Q&A)'}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {/* Category 4: ज्ञान र सन्दर्भ (Knowledge & Consultation) */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-xs sm:text-sm font-bold tracking-wider text-[#d97706] dark:text-amber-500 uppercase font-sans flex items-center gap-1.5">
+            <span className="w-1.5 h-3.5 bg-[#d97706] rounded-full inline-block" />
+            <span>{lang === 'ne' ? 'ज्ञान र परामर्श' : 'Knowledge & Reference'}</span>
+          </h2>
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+            {lang === 'ne' ? 'सन्दर्भ र सम्पर्क' : 'Vedic Reference'}
+          </span>
+        </div>
+
+        {/* 4-Column Grid for Knowledge Items */}
+        <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
           {/* Name Rashi Chart */}
           <button
             onClick={() => setActiveModal('rashi')}
@@ -365,23 +519,26 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             </span>
           </button>
 
-          {/* Gotra Pravara */}
+          {/* Gotrawali (Gotra, Surname & Pravara) */}
           <button
-            onClick={() => setActiveModal('gotra')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
+            onPointerDown={() => prefetchModal('gotra')}
+            onMouseEnter={() => prefetchModal('gotra')}
+            onClick={() => openKnowledgeModal('gotra')}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
           >
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-cyan-950/60 border border-cyan-700/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
               <span className="text-xl sm:text-2xl">🌳</span>
             </div>
             <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'गोत्र' : 'Gotra'}
+              {lang === 'ne' ? 'गोत्रावली' : 'Gotrawali'}
             </span>
           </button>
 
           {/* Shubh Muhurat */}
           <button
+            onPointerDown={() => { prefetchTab('rashifal'); prefetchTab('mahur'); }}
             onClick={() => setActiveModal('muhurat')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
           >
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
               <span className="text-xl sm:text-2xl">⏰</span>
@@ -393,7 +550,12 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
 
           {/* Visiting Card */}
           <button
-            onClick={onOpenVisitingCard}
+            onPointerDown={() => prefetchModal('visitingCard')}
+            onMouseEnter={() => prefetchModal('visitingCard')}
+            onClick={() => {
+              recordOpenedModal('visitingCard');
+              onOpenVisitingCard();
+            }}
             className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
           >
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
@@ -416,163 +578,9 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
               {lang === 'ne' ? 'सम्पर्क' : 'Contact'}
             </span>
           </button>
-
-          {/* Share App */}
-          <button
-            onClick={handleShareApp}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <Share2 className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {copiedShare ? (lang === 'ne' ? 'लिङ्क कपि!' : 'Copied!') : (lang === 'ne' ? 'एप सेयर' : 'Share App')}
-            </span>
-          </button>
         </div>
       </section>
 
-      {/* Category 3: सेटिङ (Settings & Account) */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs sm:text-sm font-bold tracking-wider text-[#d97706] dark:text-amber-500 uppercase font-sans flex items-center gap-1.5">
-            <span className="w-1.5 h-3.5 bg-[#d97706] rounded-full inline-block" />
-            <span>{lang === 'ne' ? 'सेटिङ' : 'Settings'}</span>
-          </h2>
-          <span className="text-[11px] text-stone-500 dark:text-stone-400">
-            {lang === 'ne' ? 'खाता र सुविधाहरू' : 'Preferences'}
-          </span>
-        </div>
-
-        {/* 4-Column Grid for Settings Items */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-3.5">
-          {/* Subscription Plan */}
-          <button
-            onClick={() => {
-              if (onOpenSubscriptionModal) onOpenSubscriptionModal();
-              else openSubscriptionModal();
-            }}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <span className="text-xl sm:text-2xl">👑</span>
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'प्लान / सदस्यता' : 'Plan'}
-            </span>
-          </button>
-
-          {/* App Settings & Vision Accessibility (अक्षर आकार तथा दृष्टि सुलभता) */}
-          <button
-            onClick={openSettings}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <Settings className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400" />
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'एप सेटिङ' : 'Settings'}
-            </span>
-            <span className="text-[9px] text-amber-400 font-medium mt-0.5 hidden sm:block">
-              {lang === 'ne' ? 'अक्षर आकार' : 'Zoom'}
-            </span>
-          </button>
-
-          {/* Theme Toggle (Dark / Light) */}
-          <button
-            onClick={toggleTheme}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              {isDark ? (
-                <Sun className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400 fill-amber-400" />
-              ) : (
-                <Moon className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300 fill-amber-300" />
-              )}
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {isDark ? (lang === 'ne' ? 'लाइट मोड' : 'Light') : (lang === 'ne' ? 'डार्क मोड' : 'Dark')}
-            </span>
-          </button>
-
-          {/* Language Switcher */}
-          <button
-            onClick={() => setLang(lang === 'ne' ? 'en' : 'ne')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <Globe className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'English' : 'नेपाली'}
-            </span>
-          </button>
-
-          {/* Customer Profile / Admin Login */}
-          <button
-            onClick={() => {
-              if (onOpenAuthModal) onOpenAuthModal();
-              else openAuthModal();
-            }}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              {isAdmin ? (
-                <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" />
-              ) : (
-                <User className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
-              )}
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {isAdmin ? 'एडमिन' : (lang === 'ne' ? 'ग्राहक' : 'Profile')}
-            </span>
-          </button>
-
-          {/* Privacy Policy */}
-          <button
-            onClick={() => setActiveModal('privacy')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <span className="text-xl sm:text-2xl">⚠️</span>
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'गोपनीयता नीति' : 'Privacy'}
-            </span>
-          </button>
-
-          {/* Terms and Conditions */}
-          <button
-            onClick={() => setActiveModal('terms')}
-            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-stone-900/90 to-amber-950/60 border border-amber-800/40 shadow-md hover:shadow-amber-900/30 hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square"
-          >
-            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
-              <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-amber-300" />
-            </div>
-            <span className="text-[11px] sm:text-xs font-semibold text-amber-100 leading-tight">
-              {lang === 'ne' ? 'नियम र सर्त' : 'Terms'}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      {/* Floating Login / Plan Button (matching the user's screenshot at bottom-right) */}
-      <div className="fixed bottom-20 sm:bottom-24 right-4 z-30">
-        <button
-          onClick={() => {
-            if (onOpenSubscriptionModal) onOpenSubscriptionModal();
-            else openSubscriptionModal();
-          }}
-          className="bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-stone-950 font-bold px-4 py-2.5 rounded-full shadow-2xl border-2 border-amber-300 flex items-center gap-2 hover:scale-105 active:scale-95 transition-all"
-        >
-          <Crown className="w-4 h-4 text-stone-950 fill-stone-950" />
-          <span className="text-xs sm:text-sm font-serif font-black">
-            {isSubscribed
-              ? (lang === 'ne' ? '👑 सदस्यता सक्रिय' : '👑 Active Member')
-              : (lang === 'ne' ? '👑 योजना / लगइन' : '👑 Plan / Login')}
-          </span>
-        </button>
-      </div>
 
       {/* ======================= INTERACTIVE MODALS ======================= */}
 
@@ -649,70 +657,63 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         </div>
       )}
 
-      {/* 2. Gotra Pravara Modal */}
+      {/* 2. Comprehensive Gotrawali Modal (Gotra, Surname Search & Pravara) */}
       {activeModal === 'gotra' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-cyan-500/50 overflow-hidden animate-fadeIn">
-            <div className="p-4 bg-gradient-to-r from-cyan-600 to-cyan-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-2.5 sm:p-4">
+          <div className="bg-[#1b120b] text-amber-50 rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-amber-600/60 overflow-hidden animate-fadeIn">
+            <div className="p-4 bg-gradient-to-r from-amber-900 via-amber-800 to-amber-900 text-amber-50 border-b border-amber-700/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
                 <span className="text-2xl">🌳</span>
                 <div>
-                  <h3 className="font-serif font-bold text-base">
-                    {lang === 'ne' ? 'गोत्र, प्रवर र वेद शाखा' : 'Gotra, Pravara & Veda Shakha'}
+                  <h3 className="font-serif font-bold text-base sm:text-lg">
+                    {lang === 'ne' ? 'विस्तृत वैदिक गोत्रावली एवं प्रवर कोष' : 'Comprehensive Gotrawali & Pravara'}
                   </h3>
-                  <p className="text-[11px] text-white/80">
-                    {lang === 'ne' ? 'ऋषि वंश र शास्त्रीय प्रवर विवरण' : 'Classical Lineage & Vedic Pravara'}
+                  <p className="text-[11px] text-amber-200/85">
+                    {lang === 'ne' ? 'थर खोजेर गोत्र पत्ता लगाउनुहोस् • गोत्र खोलेर प्रवर हेर्नुहोस्' : 'Search by surname • Open Gotra for Pravara'}
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setActiveModal(null)}
-                className="p-1.5 bg-white/20 hover:bg-white/40 rounded-full transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-3 border-b border-stone-200 dark:border-stone-800">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-stone-400" />
-                <input
-                  type="text"
-                  placeholder={lang === 'ne' ? 'गोत्र खोज्नुहोस् (उदा. कश्यप, भारद्वाज)...' : 'Search Gotra...'}
-                  value={gotraSearch}
-                  onChange={(e) => setGotraSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 focus:outline-none"
-                />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    onSelectTab('gotrawali');
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-950 text-amber-200 border border-amber-600/50 text-[11px] font-semibold cursor-pointer"
+                >
+                  <span>{lang === 'ne' ? 'पूर्ण पृष्ठमा खोल्नुहोस्' : 'Open Full Page'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-1.5 bg-amber-950/40 hover:bg-amber-950/70 rounded-full transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
-            <div className="p-3 overflow-y-auto space-y-2 flex-1">
-              {filteredGotra.map((g, idx) => (
-                <div
-                  key={idx}
-                  className="p-3 rounded-2xl bg-cyan-50/60 dark:bg-stone-800/60 border border-cyan-200/60 dark:border-stone-700 space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-cyan-900 dark:text-cyan-300">{g.gotra} गोत्र</span>
-                    <span className="text-[10px] bg-cyan-200/80 dark:bg-cyan-950 text-cyan-900 dark:text-cyan-300 px-2 py-0.5 rounded-full font-medium">
-                      {g.veda}
-                    </span>
-                  </div>
-                  <div className="text-xs text-stone-700 dark:text-stone-300">
-                    <span className="font-semibold text-stone-900 dark:text-stone-100">प्रवर: </span>
-                    {g.pravara}
-                  </div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400">
-                    मूल ऋषि: {g.rishi}
-                  </div>
-                </div>
-              ))}
+            <div className="p-3 sm:p-4 overflow-y-auto flex-1">
+              <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
+                <GotrawaliExplorer lang={lang} compact />
+              </Suspense>
             </div>
 
-            <div className="p-3 bg-stone-100 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700 text-center">
+            <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveModal(null);
+                  onSelectTab('gotrawali');
+                }}
+                className="sm:hidden flex-1 py-2 bg-amber-900/60 hover:bg-amber-800 text-amber-200 border border-amber-700/60 font-semibold rounded-xl text-xs"
+              >
+                {lang === 'ne' ? 'पूर्ण पृष्ठमा खोल्नुहोस्' : 'Full Page'}
+              </button>
               <button
                 onClick={() => setActiveModal(null)}
-                className="w-full py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl text-xs"
+                className="flex-1 py-2 bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold rounded-xl text-xs cursor-pointer"
               >
                 {lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Close'}
               </button>
@@ -721,52 +722,71 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         </div>
       )}
 
-      {/* 3. Sankalpa Modal */}
+      {/* 3. Sankalpa Modal (Brihat Nepali Vedic Sankalpa synced with live Panchang) */}
       {activeModal === 'sankalpa' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-amber-500/50 overflow-hidden animate-fadeIn">
-            <div className="p-4 bg-gradient-to-r from-amber-600 to-amber-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-2.5 sm:p-4">
+          <div className="bg-[#1b120b] text-amber-50 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-amber-600/60 overflow-hidden animate-fadeIn">
+            <div className="p-4 bg-gradient-to-r from-amber-800 via-amber-700 to-amber-800 text-amber-50 border-b border-amber-600/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
                 <span className="text-2xl">📿</span>
                 <div>
-                  <h3 className="font-serif font-bold text-base">
-                    {lang === 'ne' ? 'दैनिक नित्य पूजा संकल्प विधि' : 'Daily Vedic Sankalpa Path'}
+                  <h3 className="font-serif font-bold text-base sm:text-lg">
+                    {lang === 'ne' ? 'वैदिक बृहत् एवं नित्य पूजा संकल्प विधि' : 'Vedic Brihat & Nitya Sankalpa'}
                   </h3>
-                  <p className="text-[11px] text-white/80">
-                    {lang === 'ne' ? 'कुनै पनि पूजा वा कर्मको शुभारम्भमा' : 'Daily worship & ritual vow'}
+                  <p className="text-[11px] text-amber-100/85">
+                    {lang === 'ne'
+                      ? 'प्रत्यक्ष पञ्चाङ्ग, देश–काल, गोत्र, वेद र कर्म अनुसार स्वतः तयार हुने संकल्प'
+                      : 'Auto-synced with live Panchang, location, Gotra & ritual karma'}
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setActiveModal(null)}
-                className="p-1.5 bg-white/20 hover:bg-white/40 rounded-full transition-colors"
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    onSelectTab('rashifal');
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-950 text-amber-200 border border-amber-500/50 text-[11px] font-semibold cursor-pointer"
+                >
+                  <span>{lang === 'ne' ? 'पञ्चाङ्गमा खोल्नुहोस्' : 'Open Panchang'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-1.5 bg-amber-950/40 hover:bg-amber-950/70 rounded-full transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3 sm:p-4 overflow-y-auto flex-1">
+              <Suspense
+                fallback={
+                  <div className="py-10 text-center text-xs text-amber-300">
+                    {lang === 'ne' ? 'संकल्प लोड हुँदैछ...' : 'Loading Sankalpa...'}
+                  </div>
+                }
               >
-                <X className="w-5 h-5" />
+                <SankalpaGenerator lang={lang} compact />
+              </Suspense>
+            </div>
+
+            <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveModal(null);
+                  onSelectTab('rashifal');
+                }}
+                className="sm:hidden flex-1 py-2 bg-amber-900/60 hover:bg-amber-800 text-amber-200 border border-amber-700/60 font-semibold rounded-xl text-xs"
+              >
+                {lang === 'ne' ? 'पञ्चाङ्ग खोल्नुहोस्' : 'Open Panchang'}
               </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto space-y-4 flex-1 text-xs sm:text-sm leading-relaxed">
-              <div className="p-3.5 bg-amber-50 dark:bg-stone-800/80 rounded-2xl border border-amber-200 dark:border-stone-700 space-y-2">
-                <span className="font-bold text-amber-900 dark:text-amber-300 block text-sm">
-                  संस्कृत मूल मन्त्र:
-                </span>
-                <p className="font-serif text-amber-950 dark:text-amber-100 italic leading-loose">
-                  "ॐ विष्णुर्विष्णुर्विष्णुः श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य श्रीब्रह्मणो द्वितीये परार्धे श्रीश्वेतवाराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे युगे कलियुगे कलिप्रथमचरणे जम्बूद्वीपे भरतखण्डे आर्यावर्तैकदेशे... अमुक गोत्रोत्पन्नः अमुक शर्मा/वर्मा/गुप्तोऽहं मम सकलदुरितोपशमनपूर्वक धर्मार्थकाममोक्ष फलावाप्तये श्रीपरमेश्वरप्रीत्यर्थं नित्यपूजनं करिष्ये।"
-                </p>
-              </div>
-
-              <div className="space-y-1.5 text-stone-700 dark:text-stone-300 text-xs">
-                <span className="font-bold text-stone-900 dark:text-stone-100 block">विधि र नियम:</span>
-                <p>१. दाहिने हातमा जल, अक्षता, फूल, कुश र द्रव्य लिई पूर्व वा उत्तर फर्किएर बस्नुहोस्।</p>
-                <p>२. 'अमुक गोत्र' को ठाउँमा आफ्नो गोत्र र 'अमुक शर्मा' को ठाउँमा आफ्नो नाम उच्चारण गर्नुहोस्।</p>
-                <p>३. संकल्प पाठ समाप्त भएपछि हातको जल र अक्षता ताम्रपात्र वा देवस्थलमा अर्पण गर्नुहोस्।</p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-stone-100 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700 text-center">
               <button
                 onClick={() => setActiveModal(null)}
-                className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs"
+                className="flex-1 py-2 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl text-xs cursor-pointer"
               >
                 {lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Close'}
               </button>
@@ -775,59 +795,65 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         </div>
       )}
 
-      {/* 4. Vedic Mantra Modal */}
+      {/* 4. Navagraha Tantric, Vedic Mantra & Japa Counter Modal */}
       {activeModal === 'mantra' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-red-500/50 overflow-hidden animate-fadeIn">
-            <div className="p-4 bg-gradient-to-r from-red-600 to-red-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl font-serif font-bold">ॐ</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-2.5 sm:p-4">
+          <div className="bg-[#1b120b] text-amber-50 rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-amber-600/60 overflow-hidden animate-fadeIn">
+            <div className="p-4 bg-gradient-to-r from-amber-900 via-red-900 to-amber-900 text-amber-50 border-b border-amber-700/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl font-serif font-bold text-amber-300">ॐ</span>
                 <div>
-                  <h3 className="font-serif font-bold text-base">
-                    {lang === 'ne' ? 'वैदिक महामन्त्र संग्रह' : 'Vedic Mantra Sangraha'}
+                  <h3 className="font-serif font-bold text-base sm:text-lg">
+                    {lang === 'ne' ? 'नवग्रह, योगिनी मन्त्र र डिजिटल माला' : 'Navagraha, Yogini Mantras & Digital Mala'}
                   </h3>
-                  <p className="text-[11px] text-white/80">
-                    {lang === 'ne' ? 'दैनिक जप तथा शान्तिका लागि' : 'Daily Chanting Mantras'}
+                  <p className="text-[11px] text-amber-200/85">
+                    {lang === 'ne'
+                      ? 'सूर्य–केतु नवग्रह र मङ्गला–विकटा योगिनीको तान्त्रिक/वैदिक मन्त्र तथा १०८ दाना डिजिटल माला'
+                      : 'Tantric, Yogini & Vedic Mantras with 108-bead Digital Japa Mala'}
                   </p>
                 </div>
               </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModal(null);
+                    onSelectTab('mantra');
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-950 text-amber-200 border border-amber-600/50 text-[11px] font-semibold cursor-pointer"
+                >
+                  <span>{lang === 'ne' ? 'पूर्ण पृष्ठमा खोल्नुहोस्' : 'Open Full Page'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => setActiveModal(null)}
+                  className="p-1.5 bg-amber-950/40 hover:bg-amber-950/70 rounded-full transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3 sm:p-4 overflow-y-auto flex-1">
+              <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
+                <MantraExplorer lang={lang} compact />
+              </Suspense>
+            </div>
+
+            <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">
               <button
-                onClick={() => setActiveModal(null)}
-                className="p-1.5 bg-white/20 hover:bg-white/40 rounded-full transition-colors"
+                type="button"
+                onClick={() => {
+                  setActiveModal(null);
+                  onSelectTab('mantra');
+                }}
+                className="sm:hidden flex-1 py-2 bg-amber-900/60 hover:bg-amber-800 text-amber-200 border border-amber-700/60 font-semibold rounded-xl text-xs"
               >
-                <X className="w-5 h-5" />
+                {lang === 'ne' ? 'पूर्ण पृष्ठमा खोल्नुहोस्' : 'Full Page'}
               </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto space-y-3 flex-1 text-xs sm:text-sm">
-              <div className="p-3 bg-red-50 dark:bg-stone-800/80 rounded-2xl border border-red-200 dark:border-stone-700 space-y-1">
-                <span className="font-bold text-red-900 dark:text-red-300 block text-xs">१. गायत्री महामन्त्र (Gayatri Mantra):</span>
-                <p className="font-serif text-stone-900 dark:text-stone-100 italic">
-                  ॐ भूर्भुवः स्वः तत्सवितुर्वरेण्यं भर्गो देवस्य धीमहि धियो यो नः प्रचोदयात्॥
-                </p>
-                <p className="text-[11px] text-stone-600 dark:text-stone-400">बुद्धि, तेज र आत्मबल वृद्धि गर्न नित्य १०८ पटक जप गर्नुहोस्।</p>
-              </div>
-
-              <div className="p-3 bg-red-50 dark:bg-stone-800/80 rounded-2xl border border-red-200 dark:border-stone-700 space-y-1">
-                <span className="font-bold text-red-900 dark:text-red-300 block text-xs">२. महामृत्युञ्जय मन्त्र (Maha Mrityunjaya):</span>
-                <p className="font-serif text-stone-900 dark:text-stone-100 italic">
-                  ॐ त्र्यम्बकं यजामहे सुगन्धिं पुष्टिवर्धनम्। उर्वारुकमिव बन्धनान्मृत्योर्मुक्षीय मामृतात्॥
-                </p>
-                <p className="text-[11px] text-stone-600 dark:text-stone-400">आरोग्य, अकाल मृत्यु निवारण र मानसिक शान्तिका लागि।</p>
-              </div>
-
-              <div className="p-3 bg-red-50 dark:bg-stone-800/80 rounded-2xl border border-red-200 dark:border-stone-700 space-y-1">
-                <span className="font-bold text-red-900 dark:text-red-300 block text-xs">३. नवग्रह शान्ति मन्त्र:</span>
-                <p className="font-serif text-stone-900 dark:text-stone-100 italic">
-                  ब्रह्मा मुरारिस्त्रिपुरान्तकारी भानुः शशी भूमिसुतो बुधश्च। गुरुश्च शुक्रः शनि राहु केतवः सर्वे ग्रहाः शान्तिकरा भवन्तु॥
-                </p>
-              </div>
-            </div>
-
-            <div className="p-3 bg-stone-100 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700 text-center">
               <button
                 onClick={() => setActiveModal(null)}
-                className="w-full py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs"
+                className="flex-1 py-2 bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold rounded-xl text-xs cursor-pointer"
               >
                 {lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Close'}
               </button>
@@ -880,15 +906,26 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
                 <p className="text-stone-700 dark:text-stone-300">
                   विस्तृत दैनिक चौघडिया, मुहूर्त तथा शुभ साईतका लागि हाम्रो 'पञ्चाङ्ग र राशिफल' खण्ड हेर्नुहोस्।
                 </p>
-                <button
-                  onClick={() => {
-                    setActiveModal(null);
-                    onSelectTab('rashifal');
-                  }}
-                  className="mt-2 text-xs font-bold text-amber-700 dark:text-amber-400 underline"
-                >
-                  👉 पञ्चाङ्ग र राशिफल खण्डमा जानुहोस्
-                </button>
+                <div className="flex flex-wrap gap-3 mt-2">
+                  <button
+                    onClick={() => {
+                      setActiveModal(null);
+                      onSelectTab('rashifal');
+                    }}
+                    className="text-xs font-bold text-amber-700 dark:text-amber-400 underline cursor-pointer"
+                  >
+                    👉 पञ्चाङ्ग र राशिफल खण्डमा जानुहोस्
+                  </button>
+                  <button
+                    onClick={() => {
+                      setActiveModal(null);
+                      onSelectTab('mahur');
+                    }}
+                    className="text-xs font-bold text-red-700 dark:text-amber-300 underline cursor-pointer"
+                  >
+                    📜 विवाह / व्रतबन्ध माहुर लेख्नुहोस्
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -961,57 +998,6 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
         </div>
       )}
 
-      {/* 7. Privacy & Terms Modals */}
-      {(activeModal === 'privacy' || activeModal === 'terms') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 sm:p-4">
-          <div className="bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-stone-300 dark:border-stone-700 overflow-hidden animate-fadeIn">
-            <div className="p-4 bg-stone-800 text-white flex items-center justify-between">
-              <h3 className="font-serif font-bold text-base">
-                {activeModal === 'privacy'
-                  ? (lang === 'ne' ? 'गोपनीयता नीति (Privacy Policy)' : 'Privacy Policy')
-                  : (lang === 'ne' ? 'नियम तथा सर्तहरू (Terms & Conditions)' : 'Terms & Conditions')}
-              </h3>
-              <button
-                onClick={() => setActiveModal(null)}
-                className="p-1.5 bg-white/20 hover:bg-white/40 rounded-full transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto space-y-3 flex-1 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
-              {activeModal === 'privacy' ? (
-                <>
-                  <p className="font-bold text-stone-900 dark:text-stone-100">
-                    तपाईंको जन्म विवरण र व्यक्तिगत तथ्याङ्कको सुरक्षा हाम्रो सर्वोच्च प्राथमिकता हो:
-                  </p>
-                  <p>१. ग्राहकको जन्म मिति, समय र स्थान केवल कुण्डली गणनाका लागि प्रयोग गरिन्छ।</p>
-                  <p>२. हामी तपाईंको व्यक्तिगत विवरण कुनै तेस्रो पक्षसँग साझेदारी गर्दैनौं।</p>
-                  <p>३. क्लाउड सिंक गर्दा सम्पूर्ण तथ्याङ्क इन्क्रिप्टेड रूपमा सुरक्षित राखिन्छ।</p>
-                </>
-              ) : (
-                <>
-                  <p className="font-bold text-stone-900 dark:text-stone-100">
-                    सेवाका सर्तहरू तथा मार्गदर्शन:
-                  </p>
-                  <p>१. वैदिक ज्योतिष सम्भावना र ग्रह स्थितिको आधारमा गरिने मार्गदर्शक विज्ञान हो।</p>
-                  <p>२. जीवनका महत्त्वपूर्ण निर्णयहरूमा आफ्नो विवेक र कर्मलाई सदैव प्राथमिकता दिनुहोस्।</p>
-                  <p>३. सदस्यता योजनाहरूको भुक्तानी र डिजिटल सेवा तत्काल सक्रिय हुन्छ।</p>
-                </>
-              )}
-            </div>
-
-            <div className="p-3 bg-stone-100 dark:bg-stone-800/80 border-t border-stone-200 dark:border-stone-700 text-center">
-              <button
-                onClick={() => setActiveModal(null)}
-                className="w-full py-2 bg-stone-800 hover:bg-stone-900 text-white font-bold rounded-xl text-xs"
-              >
-                {lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Close'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

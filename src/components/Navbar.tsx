@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { PANDIT_INFO } from '../data/astrologyData';
 import { Language } from '../types';
-import { Sparkles, Compass, Info, Phone, Calendar, Globe, Menu, X, BookOpen, User, ArrowRight, Heart, MessageSquare, Sun, Moon, ShieldCheck, LogIn, KeyRound, Crown, CreditCard, LayoutGrid, Home, Settings } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
-import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
+import { Sparkles, Compass, Info, Phone, Calendar, Globe, X, BookOpen, User, Heart, LayoutGrid, Home, Settings, FileText, Flame } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
-import { useAccessibility } from '../context/AccessibilityContext';
-import { SUBSCRIPTION_PLANS } from '../lib/subscriptionService';
+import { useAccessibility } from '../context/AppSettingsContext';
 import { MobileDashboardGrid } from './dashboard/MobileDashboardGrid';
+import { prefetchTab, prefetchModal, recordOpenedModal } from '../utils/tabPrefetch';
+import { PWAInstallButton } from './common/PwaOfflineWidgets';
+import type { PujaSubMenu } from '../utils/pujaEngine';
 
 interface NavbarProps {
   activeTab: string;
@@ -15,6 +16,7 @@ interface NavbarProps {
   lang: Language;
   setLang: (lang: Language) => void;
   onOpenVisitingCard?: () => void;
+  onOpenPathBook?: (subMenu: PujaSubMenu | null) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -23,13 +25,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   lang = 'ne',
   setLang,
   onOpenVisitingCard,
+  onOpenPathBook,
 }) => {
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const { theme, isDark, toggleTheme } = useTheme();
-  const { currentUser, isAdmin, openAuthModal } = useAuth();
+  const { openAuthModal } = useAuth();
   const {
-    currentPlan,
     isSubscribed,
     openSubscriptionModal,
   } = useSubscription();
@@ -156,14 +157,64 @@ export const Navbar: React.FC<NavbarProps> = ({
       shortNe: 'पञ्चाङ्ग र राशिफल',
       shortEn: 'Panchang & Rashifal',
       icon: Calendar,
-      descNe: 'पञ्चाङ्ग, मुहूर्त, साईत र १२ राशिको फल (निःशुल्क)',
-      descEn: 'Panchang, Muhurat, Sait & Daily Horoscope (Free)',
+      descNe: 'पञ्चाङ्ग, मुहूर्त, साईत, बृहत् संकल्प र १२ राशिको फल (निःशुल्क)',
+      descEn: 'Panchang, Muhurat, Sait, Vedic Sankalpa & Horoscope (Free)',
+    },
+    {
+      id: 'mahur',
+      labelNe: 'माहुर / लग्न लेखन',
+      labelEn: 'Mahur / Lagna',
+      shortNe: 'माहुर / लग्न',
+      shortEn: 'Mahur',
+      icon: FileText,
+      descNe: 'विवाह तथा व्रतबन्धको माहुर र लग्नपत्रिका स्वतः तयार गर्ने (निःशुल्क)',
+      descEn: 'Auto-filled Vivaha & Bratabandha Lagna Patrika (Free)',
+    },
+    {
+      id: 'gotrawali',
+      labelNe: 'गोत्रावली',
+      labelEn: 'Gotrawali',
+      shortNe: 'गोत्रावली',
+      shortEn: 'Gotrawali',
+      icon: BookOpen,
+      descNe: 'थरबाट गोत्र र गोत्रबाट प्रवर, ऋषि, वेद र शाखा खोज्ने विस्तृत गोत्रावली',
+      descEn: 'Comprehensive Gotrawali with surname search & Pravara details',
+    },
+    {
+      id: 'mantra',
+      labelNe: 'मन्त्र / जप',
+      labelEn: 'Mantras & Japa',
+      shortNe: 'मन्त्र',
+      shortEn: 'Mantras',
+      icon: Sparkles,
+      descNe: 'नवग्रह र योगिनी तान्त्रिक/वैदिक मन्त्र, जप संख्या र डिजिटल माला (१०८ दाना)',
+      descEn: 'Navagraha & Yogini Mantras, Dashansh & 108-bead Digital Mala',
+    },
+    {
+      id: 'puja',
+      labelNe: 'कर्मकाण्ड',
+      labelEn: 'Karmakanda',
+      shortNe: 'कर्मकाण्ड',
+      shortEn: 'Karmakanda',
+      icon: Flame,
+      descNe: 'अग्निस्थापना, रूद्री, सप्तशती, शिलान्यास, जन्मोत्सव, विवाह, कालसर्प र वास्तुशान्ति',
+      descEn: 'Agnisthapana, Rudri, Saptashati, Shilanyas, Janmotsava, Vivah, Kalasarpa & Vastu Shanti',
+    },
+    {
+      id: 'path',
+      labelNe: 'भागवत, गीता र मण्डप',
+      labelEn: 'Puranas, Gita & Mandap',
+      shortNe: 'ग्रन्थ / मण्डप',
+      shortEn: 'Books',
+      icon: BookOpen,
+      descNe: 'श्रीमद्भागवत महापुराण, सप्ताह मण्डप पूजा, मण्डल चक्र ज्ञान, श्रीमद्भगवद्गीता र धर्म–विज्ञान (किन?)',
+      descEn: 'Bhagavata Mahapurana, Saptah Mandap Puja, Mandal Chakra, Bhagavad Gita & Dharma Science',
     },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-amber-950/95 backdrop-blur-md text-amber-50 border-b border-amber-800/60 shadow-xl">
+      <header className="sticky top-0 z-40 bg-amber-950/95 backdrop-blur-md text-amber-50 border-b border-amber-800/60 shadow-xl print:hidden">
         {/* Top Auspicious Banner */}
         <div className="bg-gradient-to-r from-amber-950 via-amber-900 to-amber-950 text-amber-200 px-3 py-1.5 text-[11px] sm:text-xs border-b border-amber-800/50 flex items-center justify-between max-w-7xl mx-auto">
           <div className="flex items-center gap-1.5 font-medium truncate pr-2">
@@ -174,28 +225,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Theme Switcher Button */}
-            <button
-              onClick={toggleTheme}
-              className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all active:scale-95 shadow-sm ${
-                isDark
-                  ? 'bg-amber-900/90 hover:bg-amber-800 text-amber-200 border-amber-600/60'
-                  : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-400'
-              }`}
-              title={isDark ? 'लाइट मोडमा जानुहोस् (Switch to Light Mode)' : 'डार्क मोडमा जानुहोस् (Switch to Dark Mode)'}
-            >
-              {isDark ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                  <span className="font-medium">{lang === 'ne' ? '☀️ लाइट मोड' : '☀️ Light Mode'}</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-indigo-700 fill-indigo-700" />
-                  <span className="font-medium">{lang === 'ne' ? '🌙 डार्क मोड' : '🌙 Dark Mode'}</span>
-                </>
-              )}
-            </button>
+            <PWAInstallButton lang={lang} variant="compact" />
 
             {/* Language Switcher */}
             <button
@@ -205,49 +235,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Globe className="w-3 h-3 text-amber-300" />
               <span>{lang === 'ne' ? 'English' : 'नेपाली'}</span>
-            </button>
-
-            {/* App Settings & Accessibility Button */}
-            <button
-              onClick={openSettings}
-              className="flex items-center gap-1 bg-amber-900/90 hover:bg-amber-800 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-amber-600/60 transition-colors active:scale-95 text-amber-200 cursor-pointer"
-              title={lang === 'ne' ? 'एप सेटिङ तथा दृष्टि सुलभता (अक्षर आकार)' : 'App Settings & Accessibility'}
-            >
-              <Settings className="w-3 h-3 text-amber-300" />
-              <span>{lang === 'ne' ? 'सेटिङ' : 'Settings'}</span>
-            </button>
-
-            {/* Customer Profile / Admin Status Button */}
-            <button
-              onClick={openAuthModal}
-              className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all active:scale-95 shadow-sm ${
-                isAdmin
-                  ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-amber-900/90 hover:bg-amber-800 text-amber-200 border-amber-600/60'
-              }`}
-              title={
-                isAdmin
-                  ? '⭐ मुख्य व्यवस्थापक (Super Admin)'
-                  : currentUser
-                  ? `ग्राहक: ${currentUser.customerName || currentUser.displayName || currentUser.customerPhone || ''}`
-                  : (lang === 'ne' ? 'ग्राहक विवरण' : 'Customer Profile')
-              }
-            >
-              {isAdmin ? (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 text-slate-950" />
-                  <span className="truncate max-w-[110px]">Admin</span>
-                </>
-              ) : (
-                <>
-                  <User className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="truncate max-w-[90px] sm:max-w-[110px]">
-                    {currentUser
-                      ? (currentUser.customerName || currentUser.displayName || (lang === 'ne' ? 'ग्राहक' : 'Customer'))
-                      : (lang === 'ne' ? 'ग्राहक विवरण' : 'Customer')}
-                  </span>
-                </>
-              )}
             </button>
 
             {/* Guru Parichaya Trigger */}
@@ -291,24 +278,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Action Controls for Mobile / Tablet */}
           <div className="flex items-center gap-2">
-            {/* Subscription Plans Button */}
-            <button
-              onClick={() => openSubscriptionModal()}
-              className={`flex items-center gap-1.5 px-3 py-1 sm:py-1.5 rounded-full text-xs font-black border transition-all active:scale-95 shadow-md cursor-pointer ${
-                isSubscribed
-                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-stone-950 border-amber-300 shadow-amber-500/20'
-                  : 'bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 border-amber-300 animate-pulse'
-              }`}
-              title="कुण्डली तथा फलित सदस्यता योजनाहरू"
-            >
-              <Crown className="w-3.5 h-3.5 text-stone-950 shrink-0" />
-              <span className="whitespace-nowrap">
-                {isSubscribed
-                  ? (lang === 'ne' ? `👑 ${currentPlan.toUpperCase()}` : `👑 ${currentPlan.toUpperCase()}`)
-                  : (lang === 'ne' ? '👑 योजना (रु ३९९+)' : '👑 Plans (Rs 399+)')}
-              </span>
-            </button>
-
             {/* Visiting Card Button on Header */}
             {onOpenVisitingCard && (
               <button
@@ -329,12 +298,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               <User className="w-4 h-4 text-amber-300" />
             </button>
 
-            {/* Settings & Accessibility Quick Button for Mobile */}
+            {/* Top Settings Icon Button */}
             <button
-              onClick={openSettings}
+              onPointerDown={() => {
+                prefetchModal('settings');
+                prefetchModal('auth');
+                prefetchModal('subscription');
+              }}
+              onMouseEnter={() => prefetchModal('settings')}
+              onClick={() => {
+                recordOpenedModal('settings');
+                openSettings();
+              }}
               className="p-2 text-amber-200 hover:text-amber-50 bg-amber-900/70 hover:bg-amber-800/80 rounded-xl border border-amber-700/60 active:scale-95 transition-all min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
-              title={lang === 'ne' ? 'एप सेटिङ तथा दृष्टि सुलभता' : 'Settings & Vision Accessibility'}
-              aria-label="App Settings"
+              title="App Setting"
+              aria-label="App Setting"
             >
               <Settings className="w-4 h-4 text-amber-300" />
             </button>
@@ -355,7 +333,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Universal Bottom Navigation Dock - All Menu items (Home, Kundali, 17 China, Phalit...) placed at the bottom */}
       <nav
         aria-label="Main Navigation Dock"
-        className="fixed bottom-0 sm:bottom-2 left-0 right-0 sm:left-1/2 sm:-translate-x-1/2 z-40 bg-amber-950/95 backdrop-blur-xl border-t sm:border border-amber-800/80 sm:border-amber-500/40 sm:rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-2xl px-1.5 sm:px-3 py-1.5 sm:py-2 pb-safe max-w-5xl w-full sm:w-[96%] transition-all"
+        className="fixed bottom-0 sm:bottom-2 left-0 right-0 sm:left-1/2 sm:-translate-x-1/2 z-40 bg-amber-950/95 backdrop-blur-xl border-t sm:border border-amber-800/80 sm:border-amber-500/40 sm:rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-2xl px-1.5 sm:px-3 py-1.5 sm:py-2 pb-safe max-w-5xl w-full sm:w-[96%] transition-all print:hidden"
       >
         <div className="flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar scroll-smooth px-1">
           {tabs.map((tab) => {
@@ -364,6 +342,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             return (
               <button
                 key={tab.id}
+                onPointerDown={() => prefetchTab(tab.id)}
+                onMouseEnter={() => prefetchTab(tab.id)}
                 onClick={() => handleTabChange(tab.id)}
                 className={`shrink-0 flex flex-col items-center justify-center py-1 sm:py-1.5 px-2 sm:px-3 rounded-xl transition-all duration-200 select-none active:scale-95 cursor-pointer ${
                   isActive
@@ -429,6 +409,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSelectTab={(tabId) => {
                   setMobileMenuOpen(false);
                   handleTabChange(tabId);
+                }}
+                onOpenPathBook={(subMenu) => {
+                  setMobileMenuOpen(false);
+                  if (onOpenPathBook) onOpenPathBook(subMenu);
+                  else handleTabChange('path');
                 }}
                 onOpenVisitingCard={() => {
                   setMobileMenuOpen(false);

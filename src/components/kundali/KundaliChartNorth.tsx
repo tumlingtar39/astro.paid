@@ -1,7 +1,6 @@
 import React from 'react';
 import { DetailedPlanetPosition, Language } from '../../types';
-import { useAccessibility } from '../../context/AccessibilityContext';
-import { useTheme } from '../../context/ThemeContext';
+import { useAccessibility, useTheme } from '../../context/AppSettingsContext';
 
 export interface ChartHouseInput {
   house: number;

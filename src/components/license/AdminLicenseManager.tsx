@@ -72,6 +72,9 @@ type KeyTierType = 'simple' | 'vip' | 'vvip' | 'yearly' | 'lifetime';
 
 const LIVE_URL_STORAGE_KEY = '__jyotish_admin_live_url__';
 
+let cachedAdminLicenses: LicenseRecord[] = [];
+let cachedAdminRequests: DevicePaymentRequest[] = [];
+
 export const AdminLicenseManager: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -80,8 +83,8 @@ export const AdminLicenseManager: React.FC<Props> = ({
 }) => {
   const { currentUser, isAdmin, openAuthModal, loginAsSuperAdmin, loginWithGoogle } = useAuth();
   const [activeTab, setActiveTab] = useState<'keys' | 'requests'>('keys');
-  const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
-  const [paymentRequests, setPaymentRequests] = useState<DevicePaymentRequest[]>([]);
+  const [licenses, setLicenses] = useState<LicenseRecord[]>(() => cachedAdminLicenses);
+  const [paymentRequests, setPaymentRequests] = useState<DevicePaymentRequest[]>(() => cachedAdminRequests);
   const [loading, setLoading] = useState(false);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -269,9 +272,12 @@ export const AdminLicenseManager: React.FC<Props> = ({
   };
 
   const loadLicenses = async () => {
-    setLoading(true);
+    if (cachedAdminLicenses.length === 0) {
+      setLoading(true);
+    }
     try {
       const list = await adminFetchAllLicenses();
+      cachedAdminLicenses = list;
       setLicenses(list);
     } catch (e) {
       console.error('Error fetching licenses:', e);
@@ -281,9 +287,12 @@ export const AdminLicenseManager: React.FC<Props> = ({
   };
 
   const loadPaymentRequests = async () => {
-    setRequestsLoading(true);
+    if (cachedAdminRequests.length === 0) {
+      setRequestsLoading(true);
+    }
     try {
       const list = await adminFetchAllPaymentRequests();
+      cachedAdminRequests = list;
       setPaymentRequests(list);
     } catch (e) {
       console.error('Error fetching payment requests:', e);

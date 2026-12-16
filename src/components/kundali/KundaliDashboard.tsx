@@ -3,15 +3,17 @@ import { KundaliResult, KundaliInput, Language } from '../../types';
 import { KundaliChartNorth } from './KundaliChartNorth';
 import { KundaliChartSouth } from './KundaliChartSouth';
 import { PlanetaryPositionsTable } from './PlanetaryPositionsTable';
-import { HouseDetailsSection } from './HouseDetailsSection';
-import { PanchangaSection } from './PanchangaSection';
-import { DivisionalChartsSection } from './DivisionalChartsSection';
-import { YogasSection } from './YogasSection';
-import { GrahaBalaSection } from './GrahaBalaSection';
-import { PhaladeshSection } from './PhaladeshSection';
+import {
+  HouseDetailsSection,
+  PanchangaSection,
+  DivisionalChartsSection,
+  YogasSection,
+  GrahaBalaSection,
+  PhaladeshSection,
+  CalculationAuditModal,
+} from './KundaliDashboardPanels';
 import { YearlyPredictionSection } from './YearlyPredictionSection';
 import { TraditionalCheenaView } from './TraditionalCheenaView';
-import { CalculationAuditModal } from './CalculationAuditModal';
 import { SubscriptionGateCard } from '../subscription/SubscriptionGateCard';
 import { useSubscription } from '../../context/SubscriptionContext';
 import {

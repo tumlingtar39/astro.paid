@@ -54,7 +54,11 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
-          globIgnores: ['**/assets/aistudio/**'],
+          // Heavy sacred scripture & puja text chunks load on demand and cache automatically via CacheFirst runtimeCaching
+          globIgnores: [
+            '**/assets/bhagavata-*.js',
+            '**/assets/scripture-*.js',
+          ],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
@@ -96,7 +100,7 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'app-static-assets-cache',
                 expiration: {
-                  maxEntries: 120,
+                  maxEntries: 180,
                   maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
@@ -111,7 +115,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
           navigateFallback: 'index.html',
         },
@@ -136,9 +140,11 @@ export default defineConfig(() => {
       ],
     },
     build: {
+      chunkSizeWarningLimit: 3000,
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('/src/data/bhagavataMetaData')) return 'bhagavata-meta';
             if (id.includes('/src/data/bhagavataPrathamSkandhaData')) return 'bhagavata-pratham';
             if (id.includes('/src/data/bhagavataDwitiyaSkandhaData')) return 'bhagavata-dwitiya';
             if (id.includes('/src/data/bhagavataTritiyaSkandhaData')) return 'bhagavata-tritiya';
@@ -152,7 +158,14 @@ export default defineConfig(() => {
             if (id.includes('/src/data/bhagavataDashamUttarardhaData')) return 'bhagavata-dasham-2';
             if (id.includes('/src/data/bhagavataEkadashSkandhaData')) return 'bhagavata-ekadash';
             if (id.includes('/src/data/bhagavataDwadashSkandhaData')) return 'bhagavata-dwadash';
-            if (id.includes('/src/data/bhagavataMahapuranaData')) return 'bhagavata-mahapurana';
+            if (id.includes('/src/data/agnisthapanaData')) return 'scripture-agnisthapana';
+            if (id.includes('/src/data/durgaSaptashatiData')) return 'scripture-saptashati';
+            if (id.includes('/src/data/bhagavadGitaData')) return 'scripture-gita';
+            if (id.includes('/src/data/saptahMandapData')) return 'scripture-mandap';
+            if (id.includes('/src/data/rudriData')) return 'scripture-rudri';
+            if (id.includes('/src/data/mandalChakraData')) return 'scripture-mandal';
+            if (id.includes('/src/data/hinduDharmaVigyanaData')) return 'scripture-vigyana';
+            if (id.includes('/src/data/karmaVidhiData')) return 'scripture-karma';
             if (!id.includes('node_modules')) return;
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
               return 'react-vendor';

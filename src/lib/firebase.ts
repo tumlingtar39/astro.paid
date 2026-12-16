@@ -1,6 +1,12 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, initializeFirestore, Firestore } from 'firebase/firestore';
+import { getAuth, Auth, signInAnonymously } from 'firebase/auth';
+import {
+  getFirestore,
+  initializeFirestore,
+  disableNetwork,
+  enableNetwork,
+  Firestore,
+} from 'firebase/firestore';
 import { initializeAppCheck, ReCaptchaV3Provider, AppCheck } from 'firebase/app-check';
 
 // Default configuration provided for project astro-guru-91540 with env overrides
@@ -27,25 +33,32 @@ try {
 
   auth = getAuth(app);
 
-  // Initialize Firestore with ignoreUndefinedProperties to prevent undefined values from crashing writes
+  // Initialize Firestore with ignoreUndefinedProperties and long-polling in browser
+  // to avoid 10-second WebChannel streaming timeouts inside iframes, proxies, or restricted networks.
   try {
     db = initializeFirestore(app, {
       ignoreUndefinedProperties: true,
+      ...(typeof window !== 'undefined' ? { experimentalForceLongPolling: true } : {}),
     });
   } catch (_initErr) {
     db = getFirestore(app);
   }
 
-  // Ensure an anonymous session is active in browser so Firestore rules always allow reads/writes
-  if (typeof window !== 'undefined' && auth) {
-    onAuthStateChanged(auth, (user) => {
-      if (!user && auth) {
-        signInAnonymously(auth).catch((_anonErr) => {
-          // Graceful fallback if anonymous sign in is disabled
-        });
-      }
+  // Sync Firestore network state immediately with browser online/offline events
+  if (typeof window !== 'undefined' && db) {
+    const activeDb = db;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      void disableNetwork(activeDb).catch(() => {});
+    }
+    window.addEventListener('offline', () => {
+      void disableNetwork(activeDb).catch(() => {});
+    });
+    window.addEventListener('online', () => {
+      void enableNetwork(activeDb).catch(() => {});
     });
   }
+
+  // Anonymous auth is initiated lazily via ensureFirebaseAuth() only when cloud operations run
 
   // Initialize App Check if configured
   if (typeof window !== 'undefined' && app) {
@@ -66,15 +79,80 @@ try {
   console.warn('Firebase initialization note (offline mode will be used):', error);
 }
 
+let anonymousAuthUnavailable = false;
+let anonymousAuthPromise: Promise<void> | null = null;
+const ANON_AUTH_DISABLED_KEY = 'jyotish_anon_auth_disabled_until';
+
+function isAnonymousAuthCachedDisabled(): boolean {
+  if (anonymousAuthUnavailable) return true;
+  try {
+    const now = Date.now();
+    const sUntil = typeof sessionStorage !== 'undefined' ? Number(sessionStorage.getItem(ANON_AUTH_DISABLED_KEY) || '0') : 0;
+    const lUntil = typeof localStorage !== 'undefined' ? Number(localStorage.getItem(ANON_AUTH_DISABLED_KEY) || '0') : 0;
+    if (Math.max(sUntil, lUntil) > now) {
+      anonymousAuthUnavailable = true;
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+/**
+ * Helper to detect network/offline Firestore errors
+ */
+export function isFirestoreOfflineOrUnreachable(err: unknown): boolean {
+  const code = String((err as any)?.code || '').toLowerCase();
+  const msg = String((err as any)?.message || err || '').toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('network')
+  );
+}
+
 /**
  * Ensure Firebase Auth is ready before making cloud operations
  */
 export async function ensureFirebaseAuth(): Promise<void> {
   if (!auth) return;
   if (auth.currentUser) return;
-  try {
-    await signInAnonymously(auth);
-  } catch (_e) {}
+  if (isAnonymousAuthCachedDisabled()) return;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+  if (anonymousAuthPromise) {
+    return anonymousAuthPromise;
+  }
+
+  anonymousAuthPromise = (async () => {
+    try {
+      await signInAnonymously(auth!);
+    } catch (err: any) {
+      const code = String(err?.code || err?.message || '').toLowerCase();
+      if (
+        code.includes('admin-restricted-operation') ||
+        code.includes('operation-not-allowed') ||
+        code.includes('api-key-not-valid') ||
+        code.includes('400')
+      ) {
+        anonymousAuthUnavailable = true;
+        const until = String(Date.now() + 24 * 60 * 60 * 1000);
+        try {
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.setItem(ANON_AUTH_DISABLED_KEY, until);
+          }
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(ANON_AUTH_DISABLED_KEY, until);
+          }
+        } catch {}
+      }
+    } finally {
+      anonymousAuthPromise = null;
+    }
+  })();
+
+  return anonymousAuthPromise;
 }
 
 export { app, auth, db, appCheck, firebaseConfig };

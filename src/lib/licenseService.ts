@@ -7,6 +7,7 @@ import {
   updateDoc,
   deleteDoc,
   query,
+  where,
 } from 'firebase/firestore';
 import { db, ensureFirebaseAuth } from './firebase';
 import { LicenseRecord, DeviceAuthorizationResult, DevicePaymentRequest } from '../types';
@@ -18,7 +19,16 @@ import {
   getStoredLicenseKeysList,
   removeStoredLicenseKey,
   clearStoredLicenseKey,
+  type LicenseExpiryInfo,
+  SECRET_MASTER_KEYS,
+  isSecretMasterKey,
+  getLicenseExpiryInfo,
 } from './deviceSecurity';
+export {
+  type LicenseExpiryInfo,
+  isSecretMasterKey,
+  getLicenseExpiryInfo,
+};
 
 const LOCAL_LICENSES_STORAGE_KEY = '__jyotish_local_licenses_db__';
 const LOCAL_LICENSES_BACKUP_STORAGE_KEY = '__jyotish_licenses_backup_manifest__';
@@ -273,15 +283,7 @@ const LEGACY_KEYS_TO_PURGE = new Set([
   'TESTKEY',
 ]);
 
-// Secret Master Keys (Never displayed in UI, unlocks app with lifetime privileges)
-const SECRET_MASTER_KEYS = new Set([
-  '2M2DU6HKX9',
-]);
-
-export function isSecretMasterKey(key: string): boolean {
-  if (!key) return false;
-  return SECRET_MASTER_KEYS.has(key.trim().toUpperCase());
-}
+// Secret Master Key check re-exported from ./licenseHelpers
 
 const LOCAL_PURGED_KEYS_STORAGE_KEY = '__jyotish_purged_licenses_keys__';
 
@@ -442,134 +444,7 @@ export function calculateExpiryDateForTier(tier: string, fromDate: Date = new Da
   return null;
 }
 
-export interface LicenseExpiryInfo {
-  tier: string;
-  tierNameNe: string;
-  tierNameEn: string;
-  durationNe: string;
-  durationEn: string;
-  priceNpr: number;
-  isLifetime: boolean;
-  expiresAt: string | null;
-  isExpired: boolean;
-  daysRemaining: number | null;
-  shouldShowRenewNotice: boolean; // True if <= 15 days remaining
-  formattedExpiryNe: string;
-  formattedExpiryEn: string;
-}
-
-/**
- * Get detailed expiry and renewal information for a given license
- */
-export function getLicenseExpiryInfo(license?: LicenseRecord | null): LicenseExpiryInfo {
-  const tier = (license?.tier || 'lifetime').toLowerCase().trim();
-  const isLifetime = tier === 'lifetime';
-
-  let tierNameNe = 'आजन्म (Lifetime Plan)';
-  let tierNameEn = 'Lifetime Plan';
-  let durationNe = 'कुनै म्याद छैन (आजन्म)';
-  let durationEn = 'Lifetime (No Expiry)';
-  let priceNpr = 5999;
-
-  if (tier === 'simple') {
-    tierNameNe = 'साधारण (Simple Plan)';
-    tierNameEn = 'Simple Plan';
-    durationNe = '१ महिना (1 Month)';
-    durationEn = '1 Month';
-    priceNpr = 399;
-  } else if (tier === 'vip') {
-    tierNameNe = 'भिआइपी (VIP Plan)';
-    tierNameEn = 'VIP Plan';
-    durationNe = '३ महिना (3 Months)';
-    durationEn = '3 Months';
-    priceNpr = 699;
-  } else if (tier === 'vvip') {
-    tierNameNe = 'भिभिआइपी (VVIP Plan)';
-    tierNameEn = 'VVIP Plan';
-    durationNe = '६ महिना (6 Months)';
-    durationEn = '6 Months';
-    priceNpr = 1199;
-  } else if (tier === 'yearly' || tier === 'annual') {
-    tierNameNe = 'वार्षिक (Yearly Plan)';
-    tierNameEn = 'Yearly Plan';
-    durationNe = '१ वर्ष (1 Year)';
-    durationEn = '1 Year';
-    priceNpr = 2199;
-  }
-
-  // Key is Unused (Available / Unbound) -> Validity duration hasn't started yet!
-  if (license?.status === 'available' || !license?.activatedAt) {
-    return {
-      tier,
-      tierNameNe,
-      tierNameEn,
-      durationNe,
-      durationEn,
-      priceNpr,
-      isLifetime,
-      expiresAt: null,
-      isExpired: false,
-      daysRemaining: null,
-      shouldShowRenewNotice: false,
-      formattedExpiryNe: isLifetime ? 'सधैंको लागि (आजन्म - रु. ५,९९९)' : `प्रयोग नभएको (अवधि: ${durationNe})`,
-      formattedExpiryEn: isLifetime ? 'Lifetime Active (No Expiry)' : `Unused (Duration: ${durationEn})`,
-    };
-  }
-
-  // Lifetime licenses NEVER expire and NEVER show renewal messages!
-  if (isLifetime || !license?.expiresAt) {
-    return {
-      tier,
-      tierNameNe,
-      tierNameEn,
-      durationNe,
-      durationEn,
-      priceNpr,
-      isLifetime: true,
-      expiresAt: null,
-      isExpired: false,
-      daysRemaining: null,
-      shouldShowRenewNotice: false,
-      formattedExpiryNe: 'सधैंको लागि (आजन्म)',
-      formattedExpiryEn: 'Lifetime Active (No Renewal Required)',
-    };
-  }
-
-  const expTime = new Date(license.expiresAt).getTime();
-  const nowTime = Date.now();
-  const diffMs = expTime - nowTime;
-  const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  const isExpired = daysRemaining <= 0;
-
-  const expDateObj = new Date(license.expiresAt);
-  const formattedExpiryNe = expDateObj.toLocaleDateString('ne-NP', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-  const formattedExpiryEn = expDateObj.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
-  return {
-    tier,
-    tierNameNe,
-    tierNameEn,
-    durationNe,
-    durationEn,
-    priceNpr,
-    isLifetime: false,
-    expiresAt: license.expiresAt,
-    isExpired,
-    daysRemaining: Math.max(0, daysRemaining),
-    // Show gentle renewal notice when 15 or fewer days remaining
-    shouldShowRenewNotice: daysRemaining <= 15,
-    formattedExpiryNe,
-    formattedExpiryEn,
-  };
-}
+// Expiry helper imported from ./licenseHelpers
 
 /**
  * Read local storage licenses map with dual-layer persistent backup recovery
@@ -1267,8 +1142,10 @@ export async function getLicenseDetails(licenseKeyInput: string): Promise<Licens
     };
   }
 
-  // Try Firestore first
-  if (db) {
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+
+  // Try Firestore first (only when online)
+  if (db && isOnline) {
     try {
       await ensureFirebaseAuth();
       const snap = await getDoc(doc(db, 'licenses', licenseKey));
@@ -1288,74 +1165,114 @@ export async function getLicenseDetails(licenseKeyInput: string): Promise<Licens
     return localMap.get(licenseKey) || null;
   }
 
-  // Try server
-  try {
-    const res = await fetch(`/api/license/${encodeURIComponent(licenseKey)}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.license) {
-        localMap.set(licenseKey, data.license);
-        saveLocalLicensesMap(localMap);
-        return data.license;
+  // Try server (only when online)
+  if (isOnline) {
+    try {
+      const res = await fetch(`/api/license/${encodeURIComponent(licenseKey)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.license) {
+          localMap.set(licenseKey, data.license);
+          saveLocalLicensesMap(localMap);
+          return data.license;
+        }
       }
-    }
-  } catch (_e) {}
+    } catch (_e) {}
+  }
 
   return null;
 }
 
+const deviceLicensesCache = new Map<string, { timestamp: number; list: LicenseRecord[] }>();
+const deviceLicensesInFlight = new Map<string, Promise<LicenseRecord[]>>();
+const DEVICE_LICENSES_CACHE_TTL_MS = 15000;
+
 /**
  * Get all licenses associated with the current device (from local history, Firestore, or server)
- * This allows users who purchased multiple links/keys to see and use any of them seamlessly on this device!
+ * Deduplicated & short-cached so concurrent context/gate calls don't burst network requests.
  */
 export async function getAllDeviceLicenses(explicitDeviceId?: string): Promise<LicenseRecord[]> {
   const meta = getDeviceMetadata();
   const currentDeviceId = explicitDeviceId || meta.deviceId;
-  const storedKeys = getStoredLicenseKeysList();
-  const resultMap = new Map<string, LicenseRecord>();
 
-  // 1. Check stored keys from device history - ONLY if strictly bound to THIS device
-  for (const k of storedKeys) {
-    if (isSecretMasterKey(k)) continue;
-    const lic = await getLicenseDetails(k);
-    if (lic && lic.licenseKey && lic.authorizedDeviceId === currentDeviceId && lic.status === 'active') {
-      resultMap.set(lic.licenseKey.toUpperCase(), lic);
-    }
+  const cached = deviceLicensesCache.get(currentDeviceId);
+  if (cached && Date.now() - cached.timestamp < DEVICE_LICENSES_CACHE_TTL_MS) {
+    return cached.list;
   }
 
-  // 2. Query local map for any records bound to this device ID
-  const localMap = getLocalLicensesMap();
-  localMap.forEach((lic) => {
-    if (lic.authorizedDeviceId === currentDeviceId && lic.licenseKey && lic.status === 'active' && !isSecretMasterKey(lic.licenseKey)) {
-      resultMap.set(lic.licenseKey.toUpperCase(), lic);
-    }
-  });
-
-  // 3. Query Firestore if available
-  if (db) {
-    try {
-      await ensureFirebaseAuth();
-      const q = query(collection(db, 'licenses'));
-      const snapshot = await getDocs(q);
-      snapshot.forEach((snap) => {
-        const lic = snap.data() as LicenseRecord;
-        if (lic && lic.licenseKey && lic.authorizedDeviceId === currentDeviceId && lic.status === 'active' && !isSecretMasterKey(lic.licenseKey)) {
-          resultMap.set(lic.licenseKey.toUpperCase(), lic);
-        }
-      });
-    } catch (_e) {}
+  const pending = deviceLicensesInFlight.get(currentDeviceId);
+  if (pending) {
+    return pending;
   }
 
-  const list = Array.from(resultMap.values()).filter((lic) => !isSecretMasterKey(lic.licenseKey));
-  // Sort with highest tier first (lifetime > vvip > vip > simple)
-  const tierWeight: Record<string, number> = { lifetime: 4, vvip: 3, vip: 2, simple: 1 };
-  list.sort((a, b) => {
-    const wa = tierWeight[(a.tier || '').toLowerCase()] || 0;
-    const wb = tierWeight[(b.tier || '').toLowerCase()] || 0;
-    return wb - wa;
-  });
+  const promise = (async (): Promise<LicenseRecord[]> => {
+    const storedKeys = getStoredLicenseKeysList();
+    const resultMap = new Map<string, LicenseRecord>();
+    const localMap = getLocalLicensesMap();
 
-  return list;
+    // 1. Check local map first for any records bound to this device ID (zero network overhead)
+    localMap.forEach((lic) => {
+      if (
+        lic.authorizedDeviceId === currentDeviceId &&
+        lic.licenseKey &&
+        lic.status === 'active' &&
+        !isSecretMasterKey(lic.licenseKey)
+      ) {
+        resultMap.set(lic.licenseKey.toUpperCase(), lic);
+      }
+    });
+
+    // 2. Check stored keys not already resolved locally
+    for (const k of storedKeys) {
+      if (isSecretMasterKey(k) || resultMap.has(k.toUpperCase())) continue;
+      const lic = await getLicenseDetails(k);
+      if (lic && lic.licenseKey && lic.authorizedDeviceId === currentDeviceId && lic.status === 'active') {
+        resultMap.set(lic.licenseKey.toUpperCase(), lic);
+      }
+    }
+
+    // 3. Query Firestore filtered strictly by this deviceId when online (avoids scanning entire collection or stalling offline)
+    if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
+      try {
+        await ensureFirebaseAuth();
+        const q = query(
+          collection(db, 'licenses'),
+          where('authorizedDeviceId', '==', currentDeviceId)
+        );
+        const snapshot = await getDocs(q);
+        snapshot.forEach((snap) => {
+          const lic = snap.data() as LicenseRecord;
+          if (
+            lic &&
+            lic.licenseKey &&
+            lic.authorizedDeviceId === currentDeviceId &&
+            lic.status === 'active' &&
+            !isSecretMasterKey(lic.licenseKey)
+          ) {
+            resultMap.set(lic.licenseKey.toUpperCase(), lic);
+          }
+        });
+      } catch (_e) {}
+    }
+
+    const list = Array.from(resultMap.values()).filter((lic) => !isSecretMasterKey(lic.licenseKey));
+    const tierWeight: Record<string, number> = { lifetime: 4, vvip: 3, vip: 2, simple: 1 };
+    list.sort((a, b) => {
+      const wa = tierWeight[(a.tier || '').toLowerCase()] || 0;
+      const wb = tierWeight[(b.tier || '').toLowerCase()] || 0;
+      return wb - wa;
+    });
+
+    deviceLicensesCache.set(currentDeviceId, { timestamp: Date.now(), list });
+    return list;
+  })();
+
+  deviceLicensesInFlight.set(currentDeviceId, promise);
+  try {
+    return await promise;
+  } finally {
+    deviceLicensesInFlight.delete(currentDeviceId);
+  }
 }
 
 /**
@@ -1388,8 +1305,8 @@ export async function adminFetchAllLicenses(): Promise<LicenseRecord[]> {
   const purgedKeys = getPurgedKeysSet();
   const combinedMap = new Map<string, LicenseRecord>();
 
-  // 1. Fetch from Firestore if available
-  if (db) {
+  // 1. Fetch from Firestore if available and online
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
       await ensureFirebaseAuth();
       const q = query(collection(db, 'licenses'));
@@ -2103,7 +2020,7 @@ export async function submitDevicePaymentRequest(
   saveLocalPaymentRequests(localMap);
 
   // 2. Save to Firestore
-  if (db) {
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
       await ensureFirebaseAuth();
       await setDoc(doc(db, 'device_payment_requests', requestId), cleanFirestoreData(requestRecord));
@@ -2130,7 +2047,7 @@ export async function getDevicePaymentRequest(deviceId: string): Promise<DeviceP
   if (!cleanId) return null;
 
   // 1. Try Firestore
-  if (db) {
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
       await ensureFirebaseAuth();
       const snap = await getDoc(doc(db, 'device_payment_requests', cleanId));
@@ -2170,7 +2087,7 @@ export async function adminFetchAllPaymentRequests(): Promise<DevicePaymentReque
   const resultMap = new Map<string, DevicePaymentRequest>();
 
   // 1. Fetch from Firestore
-  if (db) {
+  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
     try {
       await ensureFirebaseAuth();
       const q = query(collection(db, 'device_payment_requests'));

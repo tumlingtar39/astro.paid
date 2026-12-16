@@ -97,7 +97,7 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
     try {
       setIsCloudLoading(true);
       const licenseKey = getStoredLicenseKey();
-      const cloudProfiles = await fetchUserKundalisFromCloud(licenseKey);
+      const cloudProfiles = await fetchUserKundalisFromCloud(licenseKey || undefined);
       const mergedMap = new Map<string, SavedProfile>();
       localSaved.forEach((p) => mergedMap.set(p.id, p));
       cloudProfiles.forEach((cp) => {

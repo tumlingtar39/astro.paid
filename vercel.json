@@ -6,10 +6,10 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api"
+      "destination": "/api/index?__vercel_path=$1"
     },
     {
-      "source": "/((?!api/|assets/|sw\\.js|manifest\\.webmanifest|workbox-|icon\\.svg|apple-touch-icon\\.png|pwa-).*)",
+      "source": "/((?!api(?:/|$)|assets/|sw\\.js|manifest\\.webmanifest|workbox-|icon\\.svg|apple-touch-icon\\.png|pwa-).*)",
       "destination": "/index.html"
     }
   ],

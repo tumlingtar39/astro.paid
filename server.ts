@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import type { ViteDevServer } from 'vite';
 import { analyzeVastuPlacement } from './src/utils/vastuEngine';
-import { VastuDirectionCode, VastuRoomType } from './src/types';
+import type { VastuDirectionCode, VastuRoomType } from './src/types';
 
 dotenv.config();
 

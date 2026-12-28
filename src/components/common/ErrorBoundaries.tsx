@@ -56,6 +56,7 @@ export class ErrorBoundary extends Component<AppErrorBoundaryProps, BoundaryStat
     if (this.state.hasError) {
       // @ts-ignore
       const isModuleFetchError = isDynamicImportError(this.state.error);
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
       return (
         <div className="min-h-screen bg-[#1c130b] text-amber-50 flex items-center justify-center p-6 font-sans">
           <div className="max-w-md w-full bg-amber-950/90 border-2 border-amber-600/80 rounded-2xl p-6 shadow-2xl text-center space-y-4">
@@ -63,11 +64,15 @@ export class ErrorBoundary extends Component<AppErrorBoundaryProps, BoundaryStat
               ॐ
             </div>
             <h2 className="text-xl font-bold text-amber-100 font-serif">
-              केही प्राविधिक समस्या आयो (System Error)
+              {isModuleFetchError && isOffline
+                ? 'अफलाइन मोड: यो भाग सुरक्षित छैन'
+                : 'केही प्राविधिक समस्या आयो (System Error)'}
             </h2>
             <p className="text-xs text-amber-200/80 leading-relaxed">
               {isModuleFetchError
-                ? 'मोड्युल लोड गर्दा अस्थायी जडान समस्या आएको छ। कृपया पुन: प्रयास गर्नुहोस् वा एप रिफ्रेस गर्नुहोस्।'
+                ? isOffline
+                  ? 'तपाईं अहिले अफलाइन हुनुहुन्छ। यो खण्ड पहिलो पटक इन्टरनेट हुँदा खोल्नुभयो भने पछि अफलाइनमा पनि खुल्नेछ।'
+                  : 'मोड्युल लोड गर्दा अस्थायी जडान समस्या आएको छ। कृपया पुन: प्रयास गर्नुहोस् वा एप रिफ्रेस गर्नुहोस्।'
                 : 'डाटा लोड गर्दा वा गणना गर्दा त्रुटि भएको छ। कृपया पुन: प्रयास गर्नुहोस्।'}
             </p>
             {/* @ts-ignore */}
@@ -142,6 +147,7 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, B
       const { lang, onBackHome } = this.props;
       // @ts-ignore
       const isNetworkOrChunk = isDynamicImportError(this.state.error);
+      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
 
       return (
         <div className="max-w-lg mx-auto my-12 px-4">
@@ -151,7 +157,11 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, B
             </div>
             <h3 className="text-lg font-bold text-amber-100 font-serif">
               {isNetworkOrChunk
-                ? lang === 'ne'
+                ? isOffline
+                  ? lang === 'ne'
+                    ? 'अफलाइन मोड: यो खण्ड सुरक्षित छैन'
+                    : 'Offline: Section not cached yet'
+                  : lang === 'ne'
                   ? 'मोड्युल लोड गर्न अस्थायी समस्या आयो'
                   : 'Temporary issue loading section'
                 : lang === 'ne'
@@ -160,7 +170,11 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, B
             </h3>
             <p className="text-xs text-amber-200/80 leading-relaxed">
               {isNetworkOrChunk
-                ? lang === 'ne'
+                ? isOffline
+                  ? lang === 'ne'
+                    ? 'तपाईं अहिले अफलाइन हुनुहुन्छ। यो भाग/अध्याय एक पटक इन्टरनेट हुँदा खोल्नुभयो भने पछि अफलाइनमा पनि सधैं खुल्नेछ।'
+                    : 'You are currently offline. Open this section once while online and it will remain available offline.'
+                  : lang === 'ne'
                   ? 'नेटवर्क वा सर्भर जडानमा अस्थायी अवरोध भएकोले यो खण्ड खुल्न सकेन। कृपया पुन: प्रयास गर्नुहोस्।'
                   : 'A temporary network or server interruption prevented this module from loading. Please retry.'
                 : lang === 'ne'

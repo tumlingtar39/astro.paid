@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Smartphone, Share, PlusSquare, X, WifiOff } from 'lucide-react';
+import { Download, Smartphone, Share, PlusSquare, X, WifiOff, RefreshCw } from 'lucide-react';
 import { Language } from '../../types';
 
 export function useOnlineStatus(): boolean {
@@ -112,6 +112,72 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({ lang = 'ne' 
           ? 'अफलाइन मोड — सुरक्षित डेटाबाट चल्दैछ'
           : 'Offline Mode — Running on cached data'}
       </span>
+    </div>
+  );
+};
+
+export const PwaUpdatePrompt: React.FC<OfflineIndicatorProps> = ({ lang = 'ne' }) => {
+  const isOnline = useOnlineStatus();
+  const [updateAvailable, setUpdateAvailable] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean((window as Window & { __JYOTISH_PWA_UPDATE_AVAILABLE__?: boolean }).__JYOTISH_PWA_UPDATE_AVAILABLE__);
+  });
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  useEffect(() => {
+    const onUpdateAvailable = () => setUpdateAvailable(true);
+    window.addEventListener('jyotish_pwa_update_available', onUpdateAvailable);
+    return () => {
+      window.removeEventListener('jyotish_pwa_update_available', onUpdateAvailable);
+    };
+  }, []);
+
+  if (!updateAvailable || !isOnline) return null;
+
+  const handleApplyUpdate = async () => {
+    setIsUpdating(true);
+    try {
+      const updater = (window as Window & { __JYOTISH_PWA_UPDATE__?: () => Promise<void> }).__JYOTISH_PWA_UPDATE__;
+      if (updater) {
+        await updater();
+      } else {
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  };
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-16 sm:bottom-20 md:bottom-5 left-3 right-3 sm:right-auto z-40 flex items-center justify-between gap-2.5 rounded-xl bg-stone-950/95 border border-amber-500/70 px-3 py-2 text-[11px] sm:text-xs text-amber-100 shadow-2xl backdrop-blur-md print:hidden"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <RefreshCw className={`w-3.5 h-3.5 text-amber-400 shrink-0 ${isUpdating ? 'animate-spin' : ''}`} />
+        <span className="truncate font-medium">
+          {lang === 'ne' ? 'नयाँ अपडेट उपलब्ध छ' : 'New update available'}
+        </span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => void handleApplyUpdate()}
+          disabled={isUpdating}
+          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px] cursor-pointer active:scale-95 transition disabled:opacity-60"
+        >
+          {lang === 'ne' ? 'अपडेट' : 'Update'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setUpdateAvailable(false)}
+          className="p-1 rounded-lg text-stone-400 hover:text-amber-100 hover:bg-stone-800 cursor-pointer"
+          aria-label={lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Dismiss'}
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 };

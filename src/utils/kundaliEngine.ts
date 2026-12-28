@@ -2376,15 +2376,30 @@ export function calculatePanchangaForBirth(
   const solarMasaNe = solarMasaNames[solarMasaIndex] || 'वैशाख';
   const solarMasaEn = solarMasaNamesEn[solarMasaIndex] || 'Baisakh';
 
-  // Chandramasa Calculation:
-  // Step back to the New Moon (Amavasya, diff = 0) of the cycle
+  // Chandramasa Calculation (Astronomical New Moon / Amanta base -> Purnimanta for Nepal & North India):
+  // Find the enclosing New Moons (NM_prev <= utcDate < NM_next).
+  // The sidereal Sun Rashi at NM_prev matches the Sankranti that occurs inside the Amanta cycle.
+  // If both NM_prev and NM_next fall in the same sidereal Rashi (no Sankranti), it is an Adhika Masa.
   let chandraMasaIdx = solarMasaIndex;
   try {
-    // In Purnimanta tradition (North India / Nepal), after Purnima (Krishna Paksha), month name increments
+    const prevNm = Astronomy.SearchMoonPhase(0, utcDate, -35);
+    const nextNm = Astronomy.SearchMoonPhase(0, utcDate, 35);
+    if (prevNm && nextNm) {
+      const amantaIdx = Math.floor(getSiderealState(prevNm.date).sSun / 30);
+      const nextRashiAtNm = Math.floor(getSiderealState(nextNm.date).sSun / 30);
+      const isAdhikaMasa = amantaIdx === nextRashiAtNm;
+      // In Purnimanta tradition (Nepal / North India), Shukla Paksha shares the Amanta month name,
+      // while Krishna Paksha (tithi > 15) belongs to the next lunar month (except within an Adhika Masa).
+      chandraMasaIdx =
+        birthTithiIndex > 15 && !isAdhikaMasa ? (amantaIdx + 1) % 12 : amantaIdx;
+    } else if (birthTithiIndex > 15) {
+      chandraMasaIdx = (solarMasaIndex + 1) % 12;
+    }
+  } catch (_e) {
     if (birthTithiIndex > 15) {
       chandraMasaIdx = (solarMasaIndex + 1) % 12;
     }
-  } catch (_e) {}
+  }
   const chandraMasaNe = solarMasaNames[chandraMasaIdx] || solarMasaNe;
   const chandraMasaEn = solarMasaNamesEn[chandraMasaIdx] || solarMasaEn;
 

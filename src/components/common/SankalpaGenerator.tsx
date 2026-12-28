@@ -248,9 +248,19 @@ export const SankalpaGenerator: React.FC<SankalpaGeneratorProps> = ({
         const raw = window.localStorage.getItem(SANKALPA_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<SankalpaInput>;
+          const legacyFamily = String(parsed.familyPhrase || '');
+          const normalizedFamilyPhrase: SankalpaFamilyScope =
+            legacyFamily === 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोहं' ||
+            legacyFamily === 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोऽहं'
+              ? 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोऽहं'
+              : legacyFamily === 'मम सपरिवारसहितोहं' ||
+                  legacyFamily === 'मम सपरिवारसहितोऽहं'
+                ? 'मम सपरिवारसहितोऽहं'
+                : 'सपत्नीकः पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गादि सकुलपूजित सद्गुरुसहितोऽहं';
           return {
             ...base,
             ...parsed,
+            familyPhrase: normalizedFamilyPhrase,
             pravara: parsed.pravara ?? base.pravara,
             provinceNe: parsed.provinceNe || base.provinceNe,
             mandalaNe: parsed.mandalaNe || base.mandalaNe,
@@ -921,13 +931,13 @@ export const SankalpaGenerator: React.FC<SankalpaGeneratorProps> = ({
                   }
                   className="w-full bg-amber-950 border border-amber-700/60 rounded-lg px-2 py-1.5 text-amber-100 text-xs focus:outline-none cursor-pointer"
                 >
-                  <option value="सपत्नी पुत्रपौत्रादी सकुटुम्भ वन्धुवर्गादी शकुलपूजित सद्गुरुसहितोहं">
-                    सपत्नी पुत्रपौत्रादि सद्गुरुसहितोहं
+                  <option value="सपत्नीकः पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गादि सकुलपूजित सद्गुरुसहितोऽहं">
+                    सपत्नीकः पुत्रपौत्रादि सद्गुरुसहितोऽहं
                   </option>
-                  <option value="पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोहं">
-                    पुत्रपौत्रादि सकुटुम्ब सहितोहं
+                  <option value="पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोऽहं">
+                    पुत्रपौत्रादि सकुटुम्ब सहितोऽहं
                   </option>
-                  <option value="मम सपरिवारसहितोहं">सपरिवारसहितोहं</option>
+                  <option value="मम सपरिवारसहितोऽहं">सपरिवारसहितोऽहं</option>
                 </select>
               </div>
             </div>

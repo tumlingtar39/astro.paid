@@ -87,9 +87,19 @@ function loadSavedSankalpaProfile(location = resolvePanchangLocation('Kathmandu'
     const raw = window.localStorage.getItem(SANKALPA_STORAGE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<SankalpaInput>;
+    const legacyFamily = String(parsed.familyPhrase || '');
+    const normalizedFamilyPhrase: SankalpaInput['familyPhrase'] =
+      legacyFamily === 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोहं' ||
+      legacyFamily === 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोऽहं'
+        ? 'पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गसहितोऽहं'
+        : legacyFamily === 'मम सपरिवारसहितोहं' ||
+            legacyFamily === 'मम सपरिवारसहितोऽहं'
+          ? 'मम सपरिवारसहितोऽहं'
+          : 'सपत्नीकः पुत्रपौत्रादि सकुटुम्ब बन्धुवर्गादि सकुलपूजित सद्गुरुसहितोऽहं';
     return {
       ...base,
       ...parsed,
+      familyPhrase: normalizedFamilyPhrase,
       pravara: parsed.pravara ?? base.pravara,
       provinceNe: parsed.provinceNe || base.provinceNe,
       mandalaNe: parsed.mandalaNe || base.mandalaNe,

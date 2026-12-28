@@ -8,7 +8,7 @@ import { SubscriptionProvider, useSubscription } from './context/SubscriptionCon
 import { DeviceAuthGate } from './components/license/DeviceAuthGate';
 import { MobileDashboardGrid } from './components/dashboard/MobileDashboardGrid';
 import { SectionErrorBoundary } from './components/common/ErrorBoundaries';
-import { OfflineIndicator } from './components/common/PwaOfflineWidgets';
+import { OfflineIndicator, PwaUpdatePrompt } from './components/common/PwaOfflineWidgets';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import type { PujaSubMenu } from './utils/pujaEngine';
 import {
@@ -454,6 +454,7 @@ function MainAppContent({ lang, setLang }: MainAppContentProps) {
 
 
           <OfflineIndicator lang={lang} />
+          <PwaUpdatePrompt lang={lang} />
         </div>
       </AccessibilityProvider>
   );

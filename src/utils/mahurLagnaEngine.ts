@@ -469,7 +469,7 @@ function stripEnglishParen(text: string): string {
 }
 
 function getSanskritVaraStem(varaNe: string): string {
-  if (varaNe.includes('रवि') || varaNe.includes('आइत')) return 'रवि';
+  if (varaNe.includes('रवि') || varaNe.includes('आइत') || varaNe.includes('आदित्य')) return 'आदित्य';
   if (varaNe.includes('सोम')) return 'सोम';
   if (varaNe.includes('भौम') || varaNe.includes('मङ्गल') || varaNe.includes('मंगल')) return 'भौम';
   if (varaNe.includes('सौम्य') || varaNe.includes('बुध')) return 'बुध';

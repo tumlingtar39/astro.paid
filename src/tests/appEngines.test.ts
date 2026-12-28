@@ -1187,6 +1187,7 @@ describe('Vedic Brihat, Nitya & Sankshipta Sankalpa Engine', () => {
     expect(fullText).toContain('कश्यप गोत्रोत्पन्नस्य यजुर्वेदाध्यायी रामप्रसाद-शर्मणोहं');
     expect(fullText).toContain('दुर्गासप्तशती');
     expect(fullText).toContain('अहं करिष्ये ।');
+    expect(fullText).toContain('तन्मे मनः शिवसङ्कल्पमस्तु ॥');
   });
 
   it('inserts nearby rivers, temples, Devi-Devata, and other landmarks as distinct color-coded segments', () => {
@@ -1426,6 +1427,23 @@ describe('Vedic Brihat, Nitya & Sankshipta Sankalpa Engine', () => {
     // 3. Fallback when tithiEndsToday is undefined but tithiEndApprox uses Devanagari digits
     const syntheticMorning = { ...morningPanchang, tithiEndsToday: undefined, tithiEndApprox: '०७:३१ (०७:३१ AM)' };
     expect(extractPanchangSankalpaFields(syntheticMorning).hasSameDayTithiChange).toBe(true);
+  });
+
+  it('computes accurate Purnimanta Chandramasa from New Moons (Dec 27, 2026 is पौष, not माघ)', () => {
+    const dec27 = getAstronomicalPanchang(new Date('2026-12-27T15:57:00Z'), 'Kathmandu', undefined, true);
+    expect(dec27.solarMasa).toBe('पौष');
+    expect(dec27.chandraMasa).toBe('पौष');
+    const dec27Sankalpa = buildSankalpaText(dec27, createDefaultSankalpaInput());
+    expect(dec27Sankalpa.fullText).toContain('सौरेण पौष मासे चान्द्रेण पौष कृष्णपक्षे');
+    expect(dec27Sankalpa.fullText).not.toContain('चान्द्रेण माघ');
+
+    // After Pausha Purnima (2027-01-22), Purnimanta Krishna Paksha becomes माघ
+    const jan25 = getAstronomicalPanchang(new Date('2027-01-25T06:00:00Z'), 'Kathmandu', undefined, true);
+    expect(jan25.chandraMasa).toBe('माघ');
+
+    // Haribodhini Ekadashi period (2026-11-20) is कार्तिक शुक्ल पक्ष, not मार्गशीर्ष
+    const nov20 = getAstronomicalPanchang(new Date('2026-11-20T06:00:00Z'), 'Kathmandu', undefined, true);
+    expect(nov20.chandraMasa).toBe('कार्तिक');
   });
 });
 

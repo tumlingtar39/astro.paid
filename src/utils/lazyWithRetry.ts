@@ -59,7 +59,8 @@ export function lazyWithRetry<P extends Record<string, any>>(
           return mod;
         } catch (err) {
           lastError = err;
-          if (attempt < retries && isDynamicImportError(err)) {
+          const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+          if (!isOffline && attempt < retries && isDynamicImportError(err)) {
             await sleep(baseDelayMs * (attempt + 1));
             continue;
           }

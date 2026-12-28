@@ -5,23 +5,43 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundaries.tsx';
 import './index.css';
 
-// Recover once if a stale lazy chunk fails to preload after a deployment update
+type JyotishWindow = Window & {
+  __JYOTISH_APP_MOUNTED__?: boolean;
+  __JYOTISH_BOOT_TIMER__?: number;
+  __JYOTISH_PWA_UPDATE__?: () => Promise<void>;
+  __JYOTISH_PWA_UPDATE_AVAILABLE__?: boolean;
+};
+
+const win = window as JyotishWindow;
+
+// Recover at most once when online if a stale lazy chunk fails to preload after a deploy.
+// Never reload while offline so cached offline mode stays intact without reload loops.
+let preloadReloadAttempted = false;
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
+  if (preloadReloadAttempted) {
+    return;
+  }
   try {
     const key = 'jyotish_chunk_reload_at';
     const last = Number(sessionStorage.getItem(key) || '0');
-    if (Date.now() - last > 15000) {
+    if (Date.now() - last > 30000) {
+      preloadReloadAttempted = true;
       sessionStorage.setItem(key, String(Date.now()));
       window.location.reload();
     }
   } catch {
-    window.location.reload();
+    preloadReloadAttempted = true;
   }
 });
 
-// Register Service Worker after initial page load so startup rendering stays instant
+// Register Service Worker after initial page load so startup stays instant.
+// Never force-reload an active session; notify the UI so the user can update when ready.
 try {
+  let lastUpdateCheckAt = Date.now();
   const updateSW = registerSW({
     immediate: false,
     onOfflineReady() {
@@ -30,16 +50,27 @@ try {
       } catch (_e) {}
     },
     onNeedRefresh() {
-      void updateSW(true);
+      win.__JYOTISH_PWA_UPDATE_AVAILABLE__ = true;
+      win.__JYOTISH_PWA_UPDATE__ = () => updateSW(true);
+      try {
+        window.dispatchEvent(new CustomEvent('jyotish_pwa_update_available'));
+      } catch (_e) {}
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      // Check for updated service worker periodically while online
-      setInterval(() => {
-        if (navigator.onLine) {
-          void registration.update().catch(() => {});
+      const checkUpdateSafely = () => {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        const now = Date.now();
+        if (now - lastUpdateCheckAt < 30 * 60 * 1000) return;
+        lastUpdateCheckAt = now;
+        void registration.update().catch(() => {});
+      };
+      setInterval(checkUpdateSafely, 60 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkUpdateSafely();
         }
-      }, 60 * 60 * 1000);
+      });
     },
     onRegisterError() {
       // Ignore SW registration errors in restricted preview/webview contexts
@@ -55,5 +86,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-(window as Window & { __JYOTISH_APP_MOUNTED__?: boolean }).__JYOTISH_APP_MOUNTED__ = true;
-
+win.__JYOTISH_APP_MOUNTED__ = true;
+if (typeof win.__JYOTISH_BOOT_TIMER__ === 'number') {
+  clearTimeout(win.__JYOTISH_BOOT_TIMER__);
+}

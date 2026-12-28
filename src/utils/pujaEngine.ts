@@ -491,9 +491,12 @@ async function loadCachedChapters(
         return chapters;
       } catch (err) {
         lastError = err;
-        if (attempt < retries) {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (!isOffline && attempt < retries) {
           await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+          continue;
         }
+        break;
       }
     }
     throw lastError;

@@ -111,8 +111,14 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
     try {
       const saved = localStorage.getItem('astrology_saved_kundalis');
       if (saved) {
-        localList = JSON.parse(saved);
-        setSavedKundalis(localList);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          localList = parsed.filter(
+            (item: any): item is SavedKundali =>
+              Boolean(item?.input?.name && item?.input?.birthDate && item?.result)
+          );
+          setSavedKundalis(localList);
+        }
       }
     } catch (e) {
       console.error('Failed to load local saved kundalis', e);
@@ -121,10 +127,11 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
     try {
       setIsCloudLoading(true);
       const cloudRecords = await fetchUserKundalisFromCloud();
-      if (cloudRecords && cloudRecords.length > 0) {
+      if (Array.isArray(cloudRecords) && cloudRecords.length > 0) {
         const map = new Map<string, SavedKundali>();
         localList.forEach((item) => map.set(item.input.name + item.input.birthDate, item));
         cloudRecords.forEach((rec) => {
+          if (!rec?.input?.name || !rec?.input?.birthDate || !rec?.result) return;
           const key = rec.input.name + rec.input.birthDate;
           map.set(key, {
             id: rec.id,
@@ -134,9 +141,11 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
             isCloudSynced: true,
           });
         });
-        const merged = Array.from(map.values()).sort((a, b) => b.timestamp - a.timestamp);
+        const merged = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         setSavedKundalis(merged);
-        localStorage.setItem('astrology_saved_kundalis', JSON.stringify(merged));
+        try {
+          localStorage.setItem('astrology_saved_kundalis', JSON.stringify(merged));
+        } catch (_) {}
       }
     } catch (err) {
       console.warn('Could not fetch from Firestore:', err);

@@ -125,18 +125,31 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
     try {
       const local = localStorage.getItem('astrology_saved_kundalis');
       if (local) {
-        setSavedProfiles(JSON.parse(local));
+        const parsed = JSON.parse(local);
+        if (Array.isArray(parsed)) {
+          setSavedProfiles(
+            parsed.filter((p: any) => Boolean(p?.input?.name && p?.input?.birthDate && p?.result))
+          );
+        }
       }
     } catch (_) {}
 
     // Cloud fetch
     fetchUserKundalisFromCloud()
       .then((cloudRecs) => {
-        if (cloudRecs && cloudRecs.length > 0) {
+        if (Array.isArray(cloudRecs) && cloudRecs.length > 0) {
           setSavedProfiles((prev) => {
             const map = new Map();
-            prev.forEach((p) => map.set(p.input.name + p.input.birthDate, p));
-            cloudRecs.forEach((c) => map.set(c.input.name + c.input.birthDate, c));
+            prev.forEach((p) => {
+              if (p?.input?.name && p?.input?.birthDate) {
+                map.set(p.input.name + p.input.birthDate, p);
+              }
+            });
+            cloudRecs.forEach((c) => {
+              if (c?.input?.name && c?.input?.birthDate && c?.result) {
+                map.set(c.input.name + c.input.birthDate, c);
+              }
+            });
             return Array.from(map.values());
           });
         }

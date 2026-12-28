@@ -11,6 +11,7 @@ import { Language } from '../../types';
 import { PANDIT_INFO } from '../../data/astrologyData';
 import { prefetchTab, prefetchModal, registerModalPreloader, recordOpenedModal } from '../../utils/tabPrefetch';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { SectionErrorBoundary } from '../common/ErrorBoundaries';
 import type { PujaSubMenu } from '../../utils/pujaEngine';
 
 const GotrawaliExplorer = lazyWithRetry(() =>
@@ -695,9 +696,11 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             </div>
 
             <div className="p-3 sm:p-4 overflow-y-auto flex-1">
-              <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
-                <GotrawaliExplorer lang={lang} compact />
-              </Suspense>
+              <SectionErrorBoundary lang={lang}>
+                <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
+                  <GotrawaliExplorer lang={lang} compact />
+                </Suspense>
+              </SectionErrorBoundary>
             </div>
 
             <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">
@@ -731,13 +734,8 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
                 <span className="text-2xl">📿</span>
                 <div>
                   <h3 className="font-serif font-bold text-base sm:text-lg">
-                    {lang === 'ne' ? 'वैदिक बृहत् एवं नित्य पूजा संकल्प विधि' : 'Vedic Brihat & Nitya Sankalpa'}
+                    {lang === 'ne' ? 'वैदिक संकल्प' : 'Vedic Sankalpa'}
                   </h3>
-                  <p className="text-[11px] text-amber-100/85">
-                    {lang === 'ne'
-                      ? 'प्रत्यक्ष पञ्चाङ्ग, देश–काल, गोत्र, वेद र कर्म अनुसार स्वतः तयार हुने संकल्प'
-                      : 'Auto-synced with live Panchang, location, Gotra & ritual karma'}
-                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -762,15 +760,17 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             </div>
 
             <div className="p-3 sm:p-4 overflow-y-auto flex-1">
-              <Suspense
-                fallback={
-                  <div className="py-10 text-center text-xs text-amber-300">
-                    {lang === 'ne' ? 'संकल्प लोड हुँदैछ...' : 'Loading Sankalpa...'}
-                  </div>
-                }
-              >
-                <SankalpaGenerator lang={lang} compact />
-              </Suspense>
+              <SectionErrorBoundary lang={lang}>
+                <Suspense
+                  fallback={
+                    <div className="py-10 text-center text-xs text-amber-300">
+                      {lang === 'ne' ? 'संकल्प लोड हुँदैछ...' : 'Loading Sankalpa...'}
+                    </div>
+                  }
+                >
+                  <SankalpaGenerator lang={lang} compact />
+                </Suspense>
+              </SectionErrorBoundary>
             </div>
 
             <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">
@@ -835,9 +835,11 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             </div>
 
             <div className="p-3 sm:p-4 overflow-y-auto flex-1">
-              <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
-                <MantraExplorer lang={lang} compact />
-              </Suspense>
+              <SectionErrorBoundary lang={lang}>
+                <Suspense fallback={<div className="py-10 text-center text-xs text-amber-300">{lang === 'ne' ? 'खोल्दैछ...' : 'Loading...'}</div>}>
+                  <MantraExplorer lang={lang} compact />
+                </Suspense>
+              </SectionErrorBoundary>
             </div>
 
             <div className="p-3 bg-stone-950/90 border-t border-amber-800/60 flex items-center justify-between gap-2">

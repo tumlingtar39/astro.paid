@@ -283,6 +283,7 @@ export const SankalpaGenerator: React.FC<SankalpaGeneratorProps> = ({
   const [karmaPresetDraft, setKarmaPresetDraft] = useState<string>('श्रीकृष्णपूजनं');
   const [customKarmaDraft, setCustomKarmaDraft] = useState<string>('');
   const [showKarmaPanel, setShowKarmaPanel] = useState<boolean>(!compact);
+  const [showEditor, setShowEditor] = useState<boolean>(false);
   const [highlightAdditions, setHighlightAdditions] = useState<boolean>(true);
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>('large');
   const [copied, setCopied] = useState<boolean>(false);
@@ -482,75 +483,134 @@ export const SankalpaGenerator: React.FC<SankalpaGeneratorProps> = ({
     nearbyCategoryMeta.find((c) => c.key === activeNearbyTab) || nearbyCategoryMeta[0];
 
   return (
-    <div className="space-y-4">
-      {/* Header & Mode Switcher */}
-      <div className="bg-gradient-to-br from-amber-950/95 via-stone-950/95 to-amber-950/95 rounded-2xl border-2 border-amber-600/60 p-4 space-y-3.5 shadow-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-amber-800/50 pb-3">
-          <div className="flex items-start gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-xl shrink-0">
-              📿
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold font-serif text-amber-100">
-                {lang === 'ne'
-                  ? 'वैदिक बृहत् एवं नित्य पूजा संकल्प (Live Panchang Sync)'
-                  : 'Vedic Brihat & Nitya Sankalpa Generator'}
-              </h2>
-              <p className="text-[11px] text-amber-300/85">
-                {lang === 'ne'
-                  ? 'पञ्चाङ्ग, देश–काल, गोत्र र नजिकका देवी–देवता, मन्दिर, नदी थप गरी अलग रङमा स्पष्ट देखिने संकल्प।'
-                  : 'Auto-synced with Panchang, Desha-Kala, Gotra & highlighted local Devi-Devata, temples & rivers.'}
-              </p>
-            </div>
+    <div className="space-y-3">
+      {/* Sacred Parchment Reading Surface — directly from Shree Ganesh onwards */}
+      <div className="bg-[#fff8ea] text-[#2a1506] rounded-2xl border-2 border-amber-400/80 p-4 sm:p-6 shadow-xl">
+        <div className="text-center text-xs sm:text-sm font-bold text-red-800 mb-3 tracking-wide">
+          ॥ श्री गणेशाय नमः • अथ स्वस्ति श्री वैदिक संकल्प वाक्यम् ॥
+        </div>
+        <p className={`font-serif text-justify whitespace-pre-line ${readingFontClass}`}>
+          {result.segments.map((seg, idx) => {
+            const cls = getSegmentHighlightClass(seg.kind, highlightAdditions);
+            return cls ? (
+              <span key={idx} className={cls}>
+                {seg.text}
+              </span>
+            ) : (
+              <React.Fragment key={idx}>{seg.text}</React.Fragment>
+            );
+          })}
+        </p>
+      </div>
+
+      {/* Compact Action & Mode Bar (placed cleanly below the Sankalpa text) */}
+      <div className="bg-gradient-to-br from-amber-950/95 via-stone-950/95 to-amber-950/95 rounded-2xl border border-amber-700/60 p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-1 bg-stone-950 p-1 rounded-xl border border-amber-800/60">
+          {(
+            [
+              { id: 'sankshipta', label: 'संक्षिप्त' },
+              { id: 'pratijna', label: 'प्रतिज्ञा' },
+              { id: 'nitya', label: 'लघु नित्य' },
+              { id: 'brihat', label: 'बृहत्' },
+            ] as const
+          ).map((modeOpt) => (
+            <button
+              key={modeOpt.id}
+              type="button"
+              onClick={() => setInput((prev) => ({ ...prev, mode: modeOpt.id }))}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                input.mode === modeOpt.id
+                  ? 'bg-amber-500 text-amber-950 shadow'
+                  : 'text-amber-200 hover:bg-amber-900/40'
+              }`}
+            >
+              {modeOpt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setHighlightAdditions((h) => !h)}
+            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+              highlightAdditions
+                ? 'bg-emerald-950/80 border-emerald-500/70 text-emerald-200'
+                : 'bg-amber-950 border-amber-700/60 text-amber-300/80'
+            }`}
+            title="रङ हाइलाइट"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>{highlightAdditions ? 'रङ' : 'सादा'}</span>
+          </button>
+
+          <div className="flex items-center bg-amber-950 border border-amber-700/60 rounded-lg p-0.5 text-[10px]">
+            {(
+              [
+                { id: 'normal', label: 'अ' },
+                { id: 'large', label: 'अ+' },
+                { id: 'xlarge', label: 'अ++' },
+              ] as const
+            ).map((sz) => (
+              <button
+                key={sz.id}
+                type="button"
+                onClick={() => setFontScale(sz.id)}
+                className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                  fontScale === sz.id ? 'bg-amber-500 text-amber-950' : 'text-amber-200'
+                }`}
+              >
+                {sz.label}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 bg-stone-950 p-1 rounded-xl border border-amber-800/60 self-start sm:self-center">
-            <button
-              type="button"
-              onClick={() => setInput((prev) => ({ ...prev, mode: 'sankshipta' }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                input.mode === 'sankshipta'
-                  ? 'bg-amber-500 text-amber-950 shadow'
-                  : 'text-amber-200 hover:bg-amber-900/40'
-              }`}
-            >
-              संक्षिप्त संकल्प
-            </button>
-            <button
-              type="button"
-              onClick={() => setInput((prev) => ({ ...prev, mode: 'pratijna' }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                input.mode === 'pratijna'
-                  ? 'bg-amber-500 text-amber-950 shadow'
-                  : 'text-amber-200 hover:bg-amber-900/40'
-              }`}
-            >
-              प्रतिज्ञासङ्कल्पः
-            </button>
-            <button
-              type="button"
-              onClick={() => setInput((prev) => ({ ...prev, mode: 'nitya' }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                input.mode === 'nitya'
-                  ? 'bg-amber-500 text-amber-950 shadow'
-                  : 'text-amber-200 hover:bg-amber-900/40'
-              }`}
-            >
-              लघु नित्य संकल्प
-            </button>
-            <button
-              type="button"
-              onClick={() => setInput((prev) => ({ ...prev, mode: 'brihat' }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                input.mode === 'brihat'
-                  ? 'bg-amber-500 text-amber-950 shadow'
-                  : 'text-amber-200 hover:bg-amber-900/40'
-              }`}
-            >
-              बृहत् महासङ्कल्प
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-bold cursor-pointer shadow"
+          >
+            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copied ? 'कपि भयो' : 'कपि'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-900/70 hover:bg-amber-800 border border-amber-700/60 text-amber-200 text-xs font-semibold cursor-pointer"
+            title="प्रिन्ट"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>प्रिन्ट</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowEditor((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+              showEditor
+                ? 'bg-amber-600 text-amber-950 border-amber-400'
+                : 'bg-stone-900 hover:bg-amber-900/60 text-amber-200 border-amber-700/60'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>{showEditor ? 'लुकाउनुहोस्' : 'नाम/स्थान'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-700/60 text-rose-200 text-xs font-semibold cursor-pointer"
+            title="डिफल्टमा फर्काउनुहोस्"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
         </div>
+      </div>
+
+      {/* Optional Collapsed Details Editor (hidden by default) */}
+      {showEditor && (
+      <div className="bg-gradient-to-br from-amber-950/95 via-stone-950/95 to-amber-950/95 rounded-2xl border-2 border-amber-600/60 p-4 space-y-3.5 shadow-xl print:hidden">
 
         {/* Standalone Date & Location Picker */}
         {!externalPanchang && (
@@ -1407,179 +1467,7 @@ export const SankalpaGenerator: React.FC<SankalpaGeneratorProps> = ({
           )}
         </div>
       </div>
-
-      {/* Rendered Sanskrit Sankalpa Reading Card */}
-      <div className="bg-gradient-to-br from-[#23150b] via-[#1a0f08] to-[#23150b] rounded-2xl border-2 border-amber-500/70 p-4 sm:p-6 shadow-2xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-700/60 pb-3 print:hidden">
-          <div className="flex items-center gap-2">
-            <ScrollText className="w-4 h-4 text-amber-400" />
-            <h3 className="text-sm font-bold font-serif text-amber-200">
-              {input.mode === 'sankshipta'
-                ? 'संक्षिप्त संकल्प पाठ (बहु–कर्म + सुविधा सहित)'
-                : input.mode === 'brihat'
-                  ? 'सम्पूर्ण बृहत् संकल्प पाठ (थप विवरण अर्को रङमा स्पष्ट)'
-                  : 'लघु नित्य पूजा संकल्प पाठ'}
-            </h3>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Color Highlight Toggle */}
-            <button
-              type="button"
-              onClick={() => setHighlightAdditions((h) => !h)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
-                highlightAdditions
-                  ? 'bg-emerald-950/80 border-emerald-500/70 text-emerald-200'
-                  : 'bg-amber-950 border-amber-700/60 text-amber-300/80'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>{highlightAdditions ? 'रङ हाइलाइट: अन' : 'सादा रङ'}</span>
-            </button>
-
-            {/* Font size selector */}
-            <div className="flex items-center bg-amber-950 border border-amber-700/60 rounded-lg p-0.5 text-[10px]">
-              {(
-                [
-                  { id: 'normal', label: 'अ' },
-                  { id: 'large', label: 'अ+' },
-                  { id: 'xlarge', label: 'अ++' },
-                ] as const
-              ).map((sz) => (
-                <button
-                  key={sz.id}
-                  type="button"
-                  onClick={() => setFontScale(sz.id)}
-                  className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                    fontScale === sz.id ? 'bg-amber-500 text-amber-950' : 'text-amber-200'
-                  }`}
-                >
-                  {sz.label}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-amber-950 text-xs font-bold cursor-pointer shadow"
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'कपि भयो' : 'संकल्प कपि'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-900/70 hover:bg-amber-800 border border-amber-700/60 text-amber-200 text-xs font-semibold cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>प्रिन्ट</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-700/60 text-rose-200 text-xs font-semibold cursor-pointer"
-              title="डिफल्टमा फर्काउनुहोस्"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Color Legend & Added Summary Banner */}
-        {highlightAdditions && (
-          <div className="bg-amber-950/70 border border-amber-800/60 rounded-xl p-2.5 space-y-2 text-[11px] print:hidden">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-amber-300 font-bold">रङ सङ्केत:</span>
-              <span className="px-2 py-0.5 rounded bg-blue-100 text-[#0a3ec2] border border-[#0a3ec2] font-extrabold">
-                📅 पञ्चाङ्ग / तिथि–मिति / राशि
-              </span>
-              <span className="px-2 py-0.5 rounded bg-amber-200 text-[#7c2d12] border border-[#b45309] font-extrabold">
-                📍 देश–स्थान
-              </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-100 text-[#065f46] border border-[#047857] font-extrabold">
-                👤 यजमान / गोत्र / प्रवर
-              </span>
-              <span className="px-2 py-0.5 rounded bg-rose-100 text-[#9f1239] border border-[#be123c] font-extrabold">
-                🔥 देवता / कर्म
-              </span>
-              <span className="px-2 py-0.5 rounded bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-500 font-bold">
-                🌺 थप देवी–देवता
-              </span>
-              <span className="px-2 py-0.5 rounded bg-teal-100 text-teal-900 border border-teal-500 font-bold">
-                🛕 थप मन्दिर/धाम
-              </span>
-              <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-500 font-bold">
-                🌊 थप नदी/कुण्ड
-              </span>
-              <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-500 font-bold">
-                ⛰️ अन्य तीर्थ/स्थल
-              </span>
-            </div>
-
-            {result.addedSummary.totalAddedCount > 0 && (
-              <div className="pt-1.5 border-t border-amber-800/40 text-amber-200 flex flex-wrap items-center gap-1.5">
-                <strong className="text-amber-300">थप गरिएका विवरण:</strong>
-                {result.addedSummary.deities.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold">
-                    देवी–देवता: {result.addedSummary.deities.join(', ')}
-                  </span>
-                )}
-                {result.addedSummary.temples.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">
-                    मन्दिर: {result.addedSummary.temples.join(', ')}
-                  </span>
-                )}
-                {result.addedSummary.rivers.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold">
-                    नदी/कुण्ड: {result.addedSummary.rivers.join(', ')}
-                  </span>
-                )}
-                {result.addedSummary.others.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 font-bold">
-                    अन्य: {result.addedSummary.others.join(', ')}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Sacred Parched Reading Surface */}
-        <div className="bg-[#fff8ea] text-[#2a1506] rounded-2xl border-2 border-amber-400/80 p-4 sm:p-6 shadow-inner">
-          <div className="text-center text-xs font-bold text-red-800 mb-3 tracking-wide">
-            ॥ श्री गणेशाय नमः • अथ स्वस्ति श्री वैदिक संकल्प वाक्यम् ॥
-          </div>
-          <p className={`font-serif text-justify whitespace-pre-line ${readingFontClass}`}>
-            {result.segments.map((seg, idx) => {
-              const cls = getSegmentHighlightClass(seg.kind, highlightAdditions);
-              return cls ? (
-                <span key={idx} className={cls}>
-                  {seg.text}
-                </span>
-              ) : (
-                <React.Fragment key={idx}>{seg.text}</React.Fragment>
-              );
-            })}
-          </p>
-        </div>
-
-        {/* Ritual Instructions */}
-        <div className="bg-amber-950/70 rounded-xl border border-amber-800/50 p-3 text-xs text-amber-200/90 space-y-1 print:hidden">
-          <span className="font-bold text-amber-300 block">संकल्प विधि र नियम:</span>
-          <p>
-            १. दाहिने हातमा जल, अक्षता (अखण्ड चामल), फूल, कुश र दक्षिणा/द्रव्य लिई पूर्व वा उत्तर फर्किएर बस्नुहोस्।
-          </p>
-          <p>
-            २. पञ्चाङ्ग अनुसार {toDevanagariDigits(activePanchang.bsDateStr)} को संवत्सर, तिथि, वार, नक्षत्र र ग्रह स्थिति स्वतः भरिएको छ; साथै तपाईँले थप गर्नुभएका नजिकका देवी–देवता, मन्दिर र नदीहरू अलग रङमा स्पष्ट देखिने गरी राखिएका छन्।
-          </p>
-          <p>
-            ३. “{input.karishyeForm}” भनी संकल्प पाठ समाप्त भएपछि हातको जल र अक्षता ताम्रपात्र (अर्घ्यपात्र) वा देवस्थलमा अर्पण गर्नुहोस्।
-          </p>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

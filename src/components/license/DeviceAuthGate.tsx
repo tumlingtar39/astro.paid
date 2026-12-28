@@ -38,6 +38,7 @@ import { useAuth, SUPER_ADMIN_EMAIL } from '../../context/AuthContext';
 import { useSubscription } from '../../context/SubscriptionContext';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { registerModalPreloader, recordOpenedModal, prefetchModal } from '../../utils/tabPrefetch';
+import { SectionErrorBoundary } from '../common/ErrorBoundaries';
 
 const AdminLicenseManager = lazyWithRetry(() =>
   import('./AdminLicenseManager').then((m) => ({ default: m.AdminLicenseManager }))
@@ -780,24 +781,28 @@ export const DeviceAuthGate: React.FC<Props> = ({
 
       {/* Admin License Manager Modal (Lazy loaded only when opened) */}
       {isAdminOpen && (
-        <Suspense fallback={null}>
-          <AdminLicenseManager
-            isOpen={isAdminOpen}
-            onClose={() => setIsAdminOpen(false)}
-            language={language}
-            onSelectLicenseToUse={handleAdminSelectLicense}
-          />
-        </Suspense>
+        <SectionErrorBoundary lang={language} onBackHome={() => setIsAdminOpen(false)}>
+          <Suspense fallback={null}>
+            <AdminLicenseManager
+              isOpen={isAdminOpen}
+              onClose={() => setIsAdminOpen(false)}
+              language={language}
+              onSelectLicenseToUse={handleAdminSelectLicense}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
 
       {/* User / Customer Profile Auth Modal (Lazy loaded only when opened) */}
       {isAuthModalOpen && (
-        <Suspense fallback={null}>
-          <AuthModal
-            language={language}
-            onOpenAdminPanel={() => setIsAdminOpen(true)}
-          />
-        </Suspense>
+        <SectionErrorBoundary lang={language}>
+          <Suspense fallback={null}>
+            <AuthModal
+              language={language}
+              onOpenAdminPanel={() => setIsAdminOpen(true)}
+            />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
     </div>
   );

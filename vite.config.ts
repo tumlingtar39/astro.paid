@@ -10,7 +10,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -61,8 +61,8 @@ export default defineConfig(() => {
           ],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
+          clientsClaim: false,
+          skipWaiting: false,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /\.[a-z0-9]{1,8}$/i],
           runtimeCaching: [

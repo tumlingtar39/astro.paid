@@ -27,21 +27,30 @@
     <script type="module" src="/src/main.tsx"></script>
     <script>
       (function () {
-        setTimeout(function () {
+        window.__JYOTISH_BOOT_TIMER__ = setTimeout(function () {
           if (window.__JYOTISH_APP_MOUNTED__) return;
           var root = document.getElementById('root');
           if (!root) return;
+          var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          var desc = isOffline
+            ? 'तपाईं अहिले अफलाइन हुनुहुन्छ। एप खोल्न सुरक्षित अफलाइन क्यास प्रयोग भइरहेको छ, कृपया पुनः लोड गर्नुहोस्।'
+            : 'पुरानो क्यास (Cache) का कारण समस्या आएको हुन सक्छ। कृपया तलको बटन थिचेर पुनः लोड गर्नुहोस्।';
           root.innerHTML =
             '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;background:#1c130b;color:#fef3c7;font-family:sans-serif;text-align:center;">' +
             '<div style="max-width:360px;background:rgba(41,28,16,0.95);border:1px solid rgba(251,191,36,0.3);border-radius:16px;padding:1.5rem;">' +
             '<div style="font-size:2rem;color:#fcd34d;margin-bottom:0.5rem;">ॐ</div>' +
             '<h2 style="font-size:1.1rem;font-weight:700;margin:0 0 0.5rem;">एप खोल्न समय लागिरहेको छ</h2>' +
-            '<p style="font-size:0.875rem;color:#fde68a;opacity:0.85;margin:0 0 1rem;">पुरानो क्यास (Cache) का कारण समस्या आएको हुन सक्छ। कृपया तलको बटन थिचेर पुनः लोड गर्नुहोस्।</p>' +
+            '<p style="font-size:0.875rem;color:#fde68a;opacity:0.85;margin:0 0 1rem;">' + desc + '</p>' +
             '<button id="jyotish-boot-recover" style="background:#d97706;color:#fff;border:none;border-radius:10px;padding:0.65rem 1.25rem;font-size:0.9rem;font-weight:600;cursor:pointer;">पुनः लोड गर्नुहोस् (Reload)</button>' +
             '</div></div>';
           var btn = document.getElementById('jyotish-boot-recover');
           if (btn) {
             btn.addEventListener('click', function () {
+              // Never unregister Service Worker or delete caches while offline, otherwise offline mode breaks!
+              if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                window.location.reload();
+                return;
+              }
               Promise.resolve()
                 .then(function () {
                   if ('serviceWorker' in navigator) {
@@ -63,7 +72,7 @@
                 });
             });
           }
-        }, 10000);
+        }, 12000);
       })();
     </script>
   </body>

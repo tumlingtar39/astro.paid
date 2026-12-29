@@ -300,11 +300,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Top Settings Icon Button */}
             <button
-              onPointerDown={() => {
-                prefetchModal('settings');
-                prefetchModal('auth');
-                prefetchModal('subscription');
-              }}
+              onPointerDown={() => prefetchModal('settings')}
               onMouseEnter={() => prefetchModal('settings')}
               onClick={() => {
                 recordOpenedModal('settings');

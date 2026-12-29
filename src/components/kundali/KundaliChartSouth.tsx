@@ -5,6 +5,8 @@ import { useAccessibility, useTheme } from '../../context/AppSettingsContext';
 
 interface KundaliChartSouthProps {
   planetPositions: DetailedPlanetPosition[];
+  houses?: { house: number; signIndex?: number; sign?: string; planets: string[] }[];
+  lagnaSignIndex?: number;
   lang: Language;
   title?: string;
   activePlanetKeys?: string[];
@@ -13,6 +15,8 @@ interface KundaliChartSouthProps {
 
 export const KundaliChartSouth: React.FC<KundaliChartSouthProps> = ({
   planetPositions,
+  houses,
+  lagnaSignIndex,
   lang,
   title,
   activePlanetKeys = [],
@@ -34,8 +38,53 @@ export const KundaliChartSouth: React.FC<KundaliChartSouthProps> = ({
     [8, 7, 6, 5]
   ];
 
-  const getPlanetsInSign = (rashiIdx: number) => {
-    return planetPositions.filter((p) => p.rashiIndex === rashiIdx);
+  const isUsingDivisionalHouses = Boolean(houses && houses.length > 0);
+
+  const findPlanetMetaByLabel = (label: string): DetailedPlanetPosition | undefined => {
+    const clean = label.replace(/\(.*?\)/g, '').trim();
+    return planetPositions.find(
+      (p) => p.nameNe === clean || p.nameEn === clean || p.id === clean
+    );
+  };
+
+  const getPlanetsInSign = (rashiIdx: number): { key: string; id: string; nameNe: string; isRetrograde?: boolean; isCombust?: boolean; degreeInSign?: number }[] => {
+    if (isUsingDivisionalHouses && houses) {
+      const hObj = houses.find((h) => {
+        if (h.signIndex !== undefined) return h.signIndex === rashiIdx;
+        if (lagnaSignIndex !== undefined) return (lagnaSignIndex + h.house - 1) % 12 === rashiIdx;
+        return false;
+      });
+      const items: { key: string; id: string; nameNe: string; isRetrograde?: boolean; isCombust?: boolean; degreeInSign?: number }[] = [];
+      const isLagnaSign =
+        hObj?.house === 1 || (lagnaSignIndex !== undefined && lagnaSignIndex === rashiIdx);
+      if (isLagnaSign) {
+        items.push({ key: 'lagna', id: 'lagna', nameNe: 'लग्न' });
+      }
+      if (hObj?.planets) {
+        hObj.planets.forEach((pLabel, idx) => {
+          const meta = findPlanetMetaByLabel(pLabel);
+          items.push({
+            key: `${meta?.id || pLabel}-${idx}`,
+            id: meta?.id || pLabel,
+            nameNe: meta?.nameNe || pLabel,
+            isRetrograde: meta?.isRetrograde,
+            isCombust: meta?.isCombust,
+          });
+        });
+      }
+      return items;
+    }
+
+    return planetPositions
+      .filter((p) => p.rashiIndex === rashiIdx)
+      .map((p) => ({
+        key: p.id,
+        id: p.id,
+        nameNe: p.nameNe,
+        isRetrograde: p.isRetrograde,
+        isCombust: p.isCombust,
+        degreeInSign: p.degreeInSign,
+      }));
   };
 
   const rashiLabelsNe = ['मेष', 'वृष', 'मिथुन', 'कर्कट', 'सिंह', 'कन्या', 'तुला', 'वृश्चिक', 'धनु', 'मकर', 'कुम्भ', 'मीन'];
@@ -127,7 +176,7 @@ export const KundaliChartSouth: React.FC<KundaliChartSouthProps> = ({
                 <div className="flex-1 flex flex-wrap content-start gap-1.5 py-0.5 overflow-y-auto">
                   {planetsInSign.map((p) => {
                     const isLagna = p.id === 'lagna';
-                    const isPresentGraha = !isLagna && isPlanetActive(p, activePlanetKeys);
+                    const isPresentGraha = !isLagna && isPlanetActive(p.nameNe || p.id, activePlanetKeys);
                     const label = isLagna
                       ? 'लग्न'
                       : chartSingleLetterOnly
@@ -144,7 +193,7 @@ export const KundaliChartSouth: React.FC<KundaliChartSouthProps> = ({
 
                     return (
                       <span
-                        key={p.id}
+                        key={p.key}
                         className={`px-2 py-0.5 rounded-md ${badgeTextSize} leading-tight font-black flex items-center gap-1 transition-transform shadow-xs ${
                           isLagna
                             ? 'bg-amber-500 text-amber-950 font-extrabold ring-1 ring-amber-300'
@@ -163,7 +212,7 @@ export const KundaliChartSouth: React.FC<KundaliChartSouthProps> = ({
                         {p.isCombust && !isLagna && p.id !== 'sun' && (
                           <span className="text-orange-400 text-xs font-bold">(अ)</span>
                         )}
-                        {p.id !== 'lagna' && (
+                        {p.id !== 'lagna' && typeof p.degreeInSign === 'number' && (
                           <span className="text-amber-300 font-mono text-xs font-bold">
                             {toNepaliDigits(Math.floor(p.degreeInSign))}°
                           </span>

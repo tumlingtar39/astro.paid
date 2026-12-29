@@ -12,7 +12,7 @@ import {
 } from '../../types';
 import { KundaliChartNorth } from './KundaliChartNorth';
 import { KundaliChartSouth } from './KundaliChartSouth';
-import { RahuKetuExplanationModal } from './RahuKetuExplanationModal';
+import { RahuKetuExplanationModal, RAHU_KETU_CONJUNCTION_NOTES } from './RahuKetuExplanationModal';
 import { useAccessibility } from '../../context/AppSettingsContext';
 import { calculateDivisionalCharts } from '../../utils/kundaliEngine';
 import {
@@ -451,7 +451,7 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
             <button
               type="button"
               onClick={() => setRahuKetuVargaMode('parashari')}
-              title={isNepali ? 'BPHS / जगन्नाथ होरा मानक (D2, D20, D24, D30 मा एकै ठाउँ)' : 'Parashari mathematical standard'}
+              title={isNepali ? 'BPHS / जगन्नाथ होरा मानक (D2, D16, D20, D24, D30, D40, D45 मा एकै ठाउँ)' : 'Parashari mathematical standard (conjoined in D2, D16, D20, D24, D30, D40, D45)'}
               className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 rahuKetuVargaMode === 'parashari'
                   ? 'bg-amber-600 text-amber-950 font-bold shadow'
@@ -477,7 +477,7 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
               type="button"
               onClick={() => setShowRahuKetuModal(true)}
               className="p-1 rounded-lg text-amber-300 hover:text-amber-100 hover:bg-amber-800/60 transition cursor-pointer"
-              title={isNepali ? 'D2, D20, D24, D30 मा राहु-केतु एकै ठाउँ किन? ठोस कारण पढ्नुहोस्' : 'Why Rahu & Ketu conjoin in D2, D20, D24, D30'}
+              title={isNepali ? 'D2, D16, D20, D24, D30, D40, D45 मा राहु-केतु एकै ठाउँ किन? ठोस कारण पढ्नुहोस्' : 'Why Rahu & Ketu conjoin in D2, D16, D20, D24, D30, D40, D45'}
             >
               <HelpCircle className="w-4 h-4 text-amber-400 animate-pulse" />
             </button>
@@ -510,8 +510,8 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
         </div>
       </div>
 
-      {['D2', 'D20', 'D24', 'D30', 'D40', 'D45'].includes(selectedCode) && rahuKetuVargaMode === 'parashari' && (
-        <div className="bg-amber-950/60 border border-amber-600/50 rounded-xl p-2.5 text-xs text-amber-200 flex items-center justify-between gap-2 shadow-inner">
+      {['D2', 'D16', 'D20', 'D24', 'D30', 'D40', 'D45'].includes(selectedCode) && rahuKetuVargaMode === 'parashari' && (
+        <div className="bg-amber-950/60 border border-amber-600/50 rounded-xl p-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2 shadow-inner">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             <span>
@@ -520,13 +520,22 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
                 : `Per Parashari BPHS harmonic rules, Rahu and Ketu mathematically conjoin in ${selectedCode}.`}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowRahuKetuModal(true)}
-            className="text-[11px] underline text-amber-300 hover:text-white shrink-0 font-semibold cursor-pointer"
-          >
-            {isNepali ? 'शास्त्रीय प्रमाण हेर्नुहोस् →' : 'View Proof →'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRahuKetuVargaMode('opposite')}
+              className="text-[11px] px-2 py-0.5 rounded-lg bg-amber-600/30 border border-amber-500/60 text-amber-100 hover:bg-amber-600/50 font-semibold cursor-pointer"
+            >
+              {isNepali ? 'आमने-सामने (७ औं) देखाउनुहोस्' : 'Show 7th Opposite'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRahuKetuModal(true)}
+              className="text-[11px] underline text-amber-300 hover:text-white font-semibold cursor-pointer"
+            >
+              {isNepali ? 'शास्त्रीय प्रमाण →' : 'View Proof →'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -580,11 +589,12 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
           </div>
         </div>
 
-        <div className="md:col-span-7 flex justify-center">
+        <div className="md:col-span-7 flex flex-col items-center gap-2">
           {chartStyle === 'north' ? (
             <KundaliChartNorth
               houses={selectedChart.houses.map((h) => ({
                 house: h.houseNum,
+                signIndex: h.signIndex,
                 sign: h.signNe,
                 planets: h.planets,
               }))}
@@ -597,12 +607,27 @@ export const DivisionalChartsSection: React.FC<DivisionalChartsSectionProps> = (
             />
           ) : (
             <KundaliChartSouth
+              houses={selectedChart.houses.map((h) => ({
+                house: h.houseNum,
+                signIndex: h.signIndex,
+                sign: h.signNe,
+                planets: h.planets,
+              }))}
+              lagnaSignIndex={selectedChart.houses[0]?.signIndex || 0}
               planetPositions={planetPositions}
               lang={lang}
               title={selectedChart.nameNe}
               activePlanetKeys={activePlanetKeys}
               activeDashaTitle={activeDashaTitle}
             />
+          )}
+
+          {rahuKetuVargaMode === 'parashari' && RAHU_KETU_CONJUNCTION_NOTES[selectedCode] && (
+            <p className="w-full max-w-[480px] text-[11px] leading-snug text-amber-200/90 bg-amber-950/70 border border-amber-700/50 rounded-xl px-3 py-2 text-center">
+              {isNepali
+                ? RAHU_KETU_CONJUNCTION_NOTES[selectedCode].ne
+                : RAHU_KETU_CONJUNCTION_NOTES[selectedCode].en}
+            </p>
           )}
         </div>
       </div>

@@ -1,5 +1,5 @@
 // Complete Rudrashtadhyayi (Rudri Path) - Shukla Yajurveda (Dhyana, Chapters 1-8, Shantyadhyaya, Svasti Prarthana)
-import { AgnisthapanaChapter } from './agnisthapanaData';
+import type { AgnisthapanaChapter } from './agnisthapanaData';
 
 export const RUDRI_CHAPTERS: AgnisthapanaChapter[] = [
   {

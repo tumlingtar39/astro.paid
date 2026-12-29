@@ -18,23 +18,17 @@ import {
   Compass,
   Info,
   ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
   Calendar,
   Clock,
-  Layers,
   MapPin,
-  Gift,
-  AlertTriangle
+  AlertTriangle,
+  Pencil
 } from 'lucide-react';
 import {
-  saveKundaliToCloud,
   fetchUserKundalisFromCloud,
   deleteKundaliFromCloud,
 } from '../lib/firestoreService';
 import { useSubscription } from '../context/SubscriptionContext';
-import { useAuth } from '../context/AuthContext';
-import { getStoredLicenseKey } from '../lib/deviceSecurity';
 
 interface SavedKundali {
   id: string;
@@ -64,7 +58,6 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
   onOpenDasha
 }) => {
   const { isSubscribed, openSubscriptionModal } = useSubscription();
-  const { isAdmin } = useAuth();
   const [currentInput, setCurrentInput] = useState<KundaliInput | null>(activeInput || null);
   const [currentResult, setCurrentResult] = useState<KundaliResult | null>(activeKundali || null);
   const [activeSubView, setActiveSubView] = useState<KundaliSubView>('avakahada');
@@ -73,6 +66,9 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
   const [savedKundalis, setSavedKundalis] = useState<SavedKundali[]>([]);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
   const [chartStyle, setChartStyle] = useState<'north' | 'south'>('north');
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingInput, setEditingInput] = useState<KundaliInput | null>(null);
 
   // Synchronize when props change
   useEffect(() => {
@@ -171,6 +167,23 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
         setCurrentInput(input);
         setCurrentResult(result);
 
+        // Update matching saved record in place if editing
+        if (editingId) {
+          const updatedList = savedKundalis.map((item) =>
+            item.id === editingId
+              ? { ...item, timestamp: Date.now(), input, result }
+              : item
+          );
+          setSavedKundalis(updatedList);
+          try {
+            localStorage.setItem('astrology_saved_kundalis', JSON.stringify(updatedList));
+          } catch (_) {}
+        }
+
+        setIsEditing(false);
+        setEditingId(null);
+        setEditingInput(null);
+
         if (onKundaliChange) {
           onKundaliChange(result, input);
         }
@@ -187,7 +200,35 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
     }, 150);
   };
 
+  const handleStartEditCurrent = () => {
+    if (!currentInput) return;
+    const match = savedKundalis.find(
+      (k) => k.input.name === currentInput.name && k.input.birthDate === currentInput.birthDate
+    );
+    setEditingId(match?.id || null);
+    setEditingInput(currentInput);
+    setIsEditing(true);
+    setCalcError(null);
+  };
+
+  const handleStartEditSaved = (saved: SavedKundali, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingId(saved.id);
+    setEditingInput(saved.input);
+    setIsEditing(true);
+    setCalcError(null);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
+  };
+
   const handleLoadSaved = (saved: SavedKundali) => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
     setCurrentInput(saved.input);
     setCurrentResult(saved.result);
     if (onKundaliChange) {
@@ -211,6 +252,9 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
   };
 
   const handleNewCalculation = () => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
     setCurrentInput(null);
     setCurrentResult(null);
     if (onKundaliChange) {
@@ -268,8 +312,16 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
               <span>{lang === 'ne' ? 'दशा (विंशोत्तरी, त्रिभागी, योगिनी)' : 'Dasha Systems'}</span>
             </button>
 
-            {currentResult && currentInput && (
+            {currentResult && currentInput && !isEditing && (
               <>
+                <button
+                  type="button"
+                  onClick={handleStartEditCurrent}
+                  className="px-3.5 py-2 bg-amber-800/90 hover:bg-amber-700 text-amber-100 text-xs font-bold rounded-xl border border-amber-500/80 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{lang === 'ne' ? 'विवरण सच्याउनुहोस्' : 'Edit Details'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleNewCalculation}
@@ -301,7 +353,7 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
         </div>
       )}
 
-      {currentResult && currentInput ? (
+      {currentResult && currentInput && !isEditing ? (
         <div className="space-y-6">
           {/* Person Summary Banner */}
           <div className="bg-amber-950/60 border border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
@@ -556,8 +608,31 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
         /* Birth Details Entry Form & Saved Kundalis List */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Entry Form */}
-          <div className="lg:col-span-8">
-            <BirthDetailsForm lang={lang} onSubmit={handleCalculate} />
+          <div className="lg:col-span-8 space-y-3">
+            {isEditing && editingInput && (
+              <div className="px-4 py-2.5 bg-amber-900/40 border border-amber-500/60 rounded-xl text-xs text-amber-200 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-medium">
+                  <Pencil className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    {lang === 'ne'
+                      ? `"${editingInput.name}" को जन्म विवरण सच्याउनुहोस् र अपडेट गर्नुहोस्`
+                      : `Editing birth details for "${editingInput.name}"`}
+                  </span>
+                </span>
+              </div>
+            )}
+            <BirthDetailsForm
+              lang={lang}
+              onSubmit={handleCalculate}
+              initialValues={isEditing ? (editingInput || currentInput || undefined) : undefined}
+              submitButtonText={
+                isEditing
+                  ? (lang === 'ne' ? 'अपडेट गरी कुण्डली बनाउनुहोस्' : 'Update Kundali')
+                  : undefined
+              }
+              onCancel={isEditing ? handleCancelEdit : undefined}
+              isCalculating={isCalculating}
+            />
           </div>
 
           {/* Saved Profiles Side Panel */}
@@ -617,14 +692,24 @@ export const BasicKundaliSection: React.FC<BasicKundaliSectionProps> = ({
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteSaved(item.id, e)}
-                      className="p-1.5 text-amber-500/60 hover:text-red-400 hover:bg-amber-950 rounded-lg transition-colors"
-                      title="हटाउनुहोस् (Delete)"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => handleStartEditSaved(item, e)}
+                        className="p-1.5 text-amber-400/80 hover:text-amber-100 hover:bg-amber-950 rounded-lg transition-colors cursor-pointer"
+                        title={lang === 'ne' ? 'सच्याउनुहोस् (Edit)' : 'Edit'}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteSaved(item.id, e)}
+                        className="p-1.5 text-amber-500/60 hover:text-red-400 hover:bg-amber-950 rounded-lg transition-colors cursor-pointer"
+                        title="हटाउनुहोस् (Delete)"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

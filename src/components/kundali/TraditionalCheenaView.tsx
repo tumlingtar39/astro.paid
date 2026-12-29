@@ -1,11 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { KundaliResult, KundaliInput, Language } from '../../types';
-import { PANDIT_INFO } from '../../data/astrologyData';
-import { Printer, Copy, Check, FileText, Sparkles, Download, Edit3, Layers, Filter, Clock, Calendar, Table, Crown, Star, Award, ShieldCheck, CheckCircle2, AlertCircle, HelpCircle } from 'lucide-react';
+import { Printer, Copy, Check, Sparkles, Edit3, Layers, Table, Crown, Star, HelpCircle } from 'lucide-react';
 import { KundaliChartNorth } from './KundaliChartNorth';
-import { RASHI_NAMES, calculateDivisionalCharts, calculateVimshottariDasha, calculateTribhagiDasha, calculateYoginiDasha, detectYogas, convertYearsToVedicYM, formatVedicYM } from '../../utils/kundaliEngine';
+import { RASHI_NAMES, calculateDivisionalCharts, calculateVimshottariDasha, calculateTribhagiDasha, calculateYoginiDasha, detectYogas, formatVedicYM } from '../../utils/kundaliEngine';
 import { useAccessibility } from '../../context/AppSettingsContext';
-import { RahuKetuExplanationModal } from './RahuKetuExplanationModal';
+import { RahuKetuExplanationModal, RAHU_KETU_CONJUNCTION_NOTES } from './RahuKetuExplanationModal';
 import { convertADToBS } from '../../utils/nepaliCalendar';
 
 // Helper: Convert digits 0-9 to Devanagari ०-९
@@ -141,8 +140,8 @@ const SingleDashaTable: React.FC<SingleDashaTableProps> = ({
               <th className="p-2 border border-amber-800 text-left sm:text-center w-1/4 font-bold">
                 {column1Header}
               </th>
-              <th className="p-2 border border-amber-800 w-1/4 font-bold">{isEn ? 'Start Date' : 'सुरु मिति'}</th>
-              <th className="p-2 border border-amber-800 w-1/4 font-bold">{isEn ? 'End Date' : 'अन्त्य मिति'}</th>
+              <th className="p-2 border border-amber-800 w-1/4 font-bold">{isEn ? 'Start Date (BS / AD)' : 'सुरु मिति (वि.सं. / ई.सं.)'}</th>
+              <th className="p-2 border border-amber-800 w-1/4 font-bold">{isEn ? 'End Date (BS / AD)' : 'अन्त्य मिति (वि.सं. / ई.सं.)'}</th>
               <th className="p-2 border border-amber-800 w-1/4 font-bold">
                 {systemType === 'tribhagi'
                   ? (isEn ? 'Age / Duration (Yrs & Mo)' : 'उमेर / अवधि (वर्ष र महिना)')
@@ -162,8 +161,8 @@ const SingleDashaTable: React.FC<SingleDashaTableProps> = ({
 
                 const startBS = formatADDateToBS(item.startDate);
                 const endBS = formatADDateToBS(item.endDate);
-                const startDisplay = isEn ? `${formatDate(item.startDate)} (BS ${startBS})` : startBS;
-                const endDisplay = isEn ? `${formatDate(item.endDate)} (BS ${endBS})` : endBS;
+                const startAD = formatDate(item.startDate);
+                const endAD = formatDate(item.endDate);
 
                 let durationAge = '';
 
@@ -235,11 +234,25 @@ const SingleDashaTable: React.FC<SingleDashaTableProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="p-2 border border-amber-800 font-semibold text-amber-950 font-mono text-xs sm:text-sm">
-                      {startDisplay}
+                    <td className="p-2 border border-amber-800 font-mono leading-tight whitespace-nowrap">
+                      <div className="font-bold text-amber-950 text-xs sm:text-sm">
+                        <span className="font-sans text-[10px] text-amber-700 mr-1">BS</span>
+                        {startBS}
+                      </div>
+                      <div className="text-[10px] sm:text-xs text-amber-900/80">
+                        <span className="font-sans text-[9px] text-amber-700/80 mr-1">AD</span>
+                        {startAD}
+                      </div>
                     </td>
-                    <td className="p-2 border border-amber-800 font-semibold text-amber-950 font-mono text-xs sm:text-sm">
-                      {endDisplay}
+                    <td className="p-2 border border-amber-800 font-mono leading-tight whitespace-nowrap">
+                      <div className="font-bold text-amber-950 text-xs sm:text-sm">
+                        <span className="font-sans text-[10px] text-amber-700 mr-1">BS</span>
+                        {endBS}
+                      </div>
+                      <div className="text-[10px] sm:text-xs text-amber-900/80">
+                        <span className="font-sans text-[9px] text-amber-700/80 mr-1">AD</span>
+                        {endAD}
+                      </div>
                     </td>
                     <td className="p-2 border border-amber-800 font-semibold text-amber-900 font-sans text-xs">
                       {durationAge}
@@ -1009,7 +1022,7 @@ ${av.namakshar} काराक्षरस्य ${av.yoni} योनिः ${a
                   <button
                     type="button"
                     onClick={() => setRahuKetuVargaMode('parashari')}
-                    title={lang === 'en' ? 'BPHS / Jagannatha Hora Standard (D2, D20, D24, D30 conjoined)' : 'BPHS / जगन्नाथ होरा मानक (D2, D20, D24, D30 मा एकै ठाउँ)'}
+                    title={lang === 'en' ? 'BPHS / Jagannatha Hora Standard (D2, D16, D20, D24, D30, D40, D45 conjoined)' : 'BPHS / जगन्नाथ होरा मानक (D2, D16, D20, D24, D30, D40, D45 मा एकै ठाउँ)'}
                     className={`px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       rahuKetuVargaMode === 'parashari'
                         ? 'bg-amber-800 text-amber-50 shadow'
@@ -1035,7 +1048,7 @@ ${av.namakshar} काराक्षरस्य ${av.yoni} योनिः ${a
                     type="button"
                     onClick={() => setShowRahuKetuModal(true)}
                     className="p-1 rounded-lg text-amber-900 hover:text-amber-950 hover:bg-amber-300 transition cursor-pointer"
-                    title={lang === 'en' ? 'Why Rahu & Ketu conjoin in D2, D20, D24, D30? View Shastric Proof' : 'D2, D20, D24, D30 मा राहु-केतु एकै ठाउँ किन? ठोस शास्त्रीय कारण पढ्नुहोस्'}
+                    title={lang === 'en' ? 'Why Rahu & Ketu conjoin in D2, D16, D20, D24, D30, D40, D45? View Shastric Proof' : 'D2, D16, D20, D24, D30, D40, D45 मा राहु-केतु एकै ठाउँ किन? ठोस शास्त्रीय कारण पढ्नुहोस्'}
                   >
                     <HelpCircle className="w-4 h-4 text-amber-900 animate-pulse" />
                   </button>
@@ -1087,6 +1100,13 @@ ${av.namakshar} काराक्षरस्य ${av.yoni} योनिः ${a
                     activePlanetKeys={activePlanetKeys}
                     activeDashaTitle={activeDashaTitle}
                   />
+                  {rahuKetuVargaMode === 'parashari' && RAHU_KETU_CONJUNCTION_NOTES[chartItem.code] && (
+                    <p className="mt-2 text-[10.5px] leading-snug text-amber-950 bg-amber-100/90 border border-amber-400/70 rounded-xl px-2.5 py-1.5 font-sans">
+                      {lang === 'en'
+                        ? RAHU_KETU_CONJUNCTION_NOTES[chartItem.code].en
+                        : RAHU_KETU_CONJUNCTION_NOTES[chartItem.code].ne}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

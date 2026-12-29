@@ -97,11 +97,14 @@ export const MODAL_LOADERS: Record<string, () => Promise<unknown>> = {
   admin: () => import('../components/license/AdminLicenseManager'),
 };
 
+const IS_DEV = typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV);
+
 /**
  * Prefetch a single tab chunk & resolve its lazy wrapper (idempotent, runs once per key).
- * Hooked on pointerDown / mouseEnter / focus so tabs open in one tap with zero delay.
+ * Disabled in dev mode so unbundled module requests never trigger preview proxy rate limits.
  */
 export function prefetchTab(tabId: string): Promise<unknown> | void {
+  if (IS_DEV) return;
   if (!tabId || tabId === 'home' || tabId === 'dashboard') return;
   if (prefetchedKeys.has(`tab:${tabId}`)) return;
   const loader = tabPreloaders[tabId] || TAB_LOADERS[tabId];
@@ -113,9 +116,10 @@ export function prefetchTab(tabId: string): Promise<unknown> | void {
 }
 
 /**
- * Prefetch a modal chunk & resolve its lazy wrapper immediately on hover/touch.
+ * Prefetch a modal chunk & resolve its lazy wrapper immediately on hover/touch in production.
  */
 export function prefetchModal(modalKey: string): Promise<unknown> | void {
+  if (IS_DEV) return;
   if (!modalKey) return;
   if (prefetchedKeys.has(`modal:${modalKey}`)) return;
   const loader = modalPreloaders[modalKey] || MODAL_LOADERS[modalKey];
@@ -127,11 +131,11 @@ export function prefetchModal(modalKey: string): Promise<unknown> | void {
 }
 
 /**
- * Warm up previously opened features (tabs, modals, and Puja texts) right after initial paint
- * so re-opening any previously used feature takes 0ms with zero loading spinner.
+ * Warm up the primary tab right after initial idle in production so opening feels instant,
+ * while avoiding startup request bursts in dev mode or on slow networks.
  */
 export function scheduleIdlePrefetch(): () => void {
-  if (typeof window === 'undefined') return () => {};
+  if (typeof window === 'undefined' || IS_DEV) return () => {};
   const conn = (navigator as any).connection;
   const lowBandwidth = Boolean(
     conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g'
@@ -143,25 +147,7 @@ export function scheduleIdlePrefetch(): () => void {
 
   const runStaggeredWarmup = async () => {
     if (cancelled || lowBandwidth) return;
-
-    const previouslyOpenedTabs = getOpenedTabsHistory().filter(
-      (id) => id !== 'puja' && id !== 'path'
-    );
-    const tabsToWarm: string[] = [];
-    if (!tabsToWarm.includes('kundali')) {
-      tabsToWarm.push('kundali');
-    }
-    for (const tabId of previouslyOpenedTabs) {
-      if (!tabsToWarm.includes(tabId) && tabsToWarm.length < 3) {
-        tabsToWarm.push(tabId);
-      }
-    }
-
-    for (const tabId of tabsToWarm) {
-      if (cancelled) return;
-      await Promise.resolve(prefetchTab(tabId));
-      await new Promise((r) => setTimeout(r, 80));
-    }
+    await Promise.resolve(prefetchTab('kundali'));
   };
 
   const scheduleRun = () => {
@@ -170,11 +156,11 @@ export function scheduleIdlePrefetch(): () => void {
     if (typeof win.requestIdleCallback === 'function') {
       idleId = win.requestIdleCallback(() => {
         void runStaggeredWarmup();
-      }, { timeout: 1500 });
+      }, { timeout: 2500 });
     } else {
       timerId = setTimeout(() => {
         void runStaggeredWarmup();
-      }, 600);
+      }, 1200);
     }
   };
 

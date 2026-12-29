@@ -1380,14 +1380,31 @@ export function calculateDivisionalCharts(
     return houses;
   };
 
+  // Normalize degree within the planet's sign [0, 30) and clamp division index [0, divisions - 1]
+  // to avoid floating-point boundary overflow (e.g., 29.9999999° or exact multiples like 15°/2.5°).
+  const getDegInSign = (p: DetailedPlanetPosition): number => {
+    const raw =
+      typeof p.degreeInSign === 'number' && Number.isFinite(p.degreeInSign)
+        ? p.degreeInSign
+        : p.degree;
+    const mod = ((raw % 30) + 30) % 30;
+    return mod >= 30 ? 0 : mod;
+  };
+
+  const getDivIdx = (p: DetailedPlanetPosition, divisions: number): number => {
+    const deg = getDegInSign(p);
+    const idx = Math.floor(((deg + 1e-9) * divisions) / 30);
+    return Math.max(0, Math.min(divisions - 1, idx));
+  };
+
   // D1 Rashi (30° / div)
   const d1Houses = createChartHouses((p) => p.rashiIndex);
 
-  // D2 Hora (15° / div)
+  // D2 Hora (15° / div) — Parashari Hora
   const d2Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
+    const div = getDivIdx(p, 2); // 0: 0°-15°, 1: 15°-30°
     const isOdd = p.rashiIndex % 2 === 0;
-    if (deg < 15) {
+    if (div === 0) {
       return isOdd ? 4 : 3; // Sun (Leo=4) vs Moon (Cancer=3)
     } else {
       return isOdd ? 3 : 4;
@@ -1396,22 +1413,19 @@ export function calculateDivisionalCharts(
 
   // D3 Drekkana (10° / div)
   const d3Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 10.0);
+    const div = getDivIdx(p, 3);
     return (p.rashiIndex + div * 4) % 12;
   });
 
   // D4 Chaturthamsa (7.5° / div)
   const d4Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 7.5);
+    const div = getDivIdx(p, 4);
     return (p.rashiIndex + div * 3) % 12;
   });
 
   // D7 Saptamsa (30/7 = 4.2857° / div)
   const d7Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / (30 / 7));
+    const div = getDivIdx(p, 7);
     const isOdd = p.rashiIndex % 2 === 0;
     const startSign = isOdd ? p.rashiIndex : (p.rashiIndex + 6) % 12;
     return (startSign + div) % 12;
@@ -1419,8 +1433,7 @@ export function calculateDivisionalCharts(
 
   // D9 Navamsa (30/9 = 3.3333° / div)
   const d9Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const navIdx = Math.floor(deg / (30 / 9)); // 0 to 8
+    const navIdx = getDivIdx(p, 9); // 0 to 8
     const rashiIdx = p.rashiIndex;
 
     let startSign = 0;
@@ -1434,8 +1447,7 @@ export function calculateDivisionalCharts(
 
   // D10 Dashamsa (3° / div)
   const d10Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const dashIdx = Math.floor(deg / 3.0); // 0 to 9
+    const dashIdx = getDivIdx(p, 10); // 0 to 9
     const rashiIdx = p.rashiIndex;
     const isOdd = rashiIdx % 2 === 0;
     const startSign = isOdd ? rashiIdx : (rashiIdx + 8) % 12;
@@ -1444,15 +1456,13 @@ export function calculateDivisionalCharts(
 
   // D12 Dwadasamsa (2.5° / div)
   const d12Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const dwaIdx = Math.floor(deg / 2.5);
+    const dwaIdx = getDivIdx(p, 12);
     return (p.rashiIndex + dwaIdx) % 12;
   });
 
   // D16 Shodashamsa (1.875° / div)
   const d16Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 1.875);
+    const div = getDivIdx(p, 16);
     const rashiIdx = p.rashiIndex;
     const signType = rashiIdx % 3; // 0=Movable, 1=Fixed, 2=Dual
     const startSign = signType === 0 ? 0 : signType === 1 ? 4 : 8; // Aries, Leo, Sag
@@ -1461,8 +1471,7 @@ export function calculateDivisionalCharts(
 
   // D20 Vimsamsa (1.5° / div)
   const d20Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 1.5);
+    const div = getDivIdx(p, 20);
     const rashiIdx = p.rashiIndex;
     const signType = rashiIdx % 3;
     const startSign = signType === 0 ? 0 : signType === 1 ? 8 : 4; // Aries, Sag, Leo
@@ -1471,8 +1480,7 @@ export function calculateDivisionalCharts(
 
   // D24 Chaturvimsamsa / Siddhamsa (1.25° / div)
   const d24Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 1.25);
+    const div = getDivIdx(p, 24);
     const isOdd = p.rashiIndex % 2 === 0;
     const startSign = isOdd ? 4 : 3; // Leo vs Cancer
     return (startSign + div) % 12;
@@ -1480,36 +1488,34 @@ export function calculateDivisionalCharts(
 
   // D27 Saptavimsamsa / Bhamsa (30/27 = 1.1111° / div)
   const d27Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / (30 / 27));
+    const div = getDivIdx(p, 27);
     const element = p.rashiIndex % 4; // 0=Fiery, 1=Earthy, 2=Airy, 3=Watery
     const startSign = element === 0 ? 0 : element === 1 ? 3 : element === 2 ? 6 : 9; // Aries, Cancer, Libra, Cap
     return (startSign + div) % 12;
   });
 
-  // D30 Trimsamsa (Parashari degree ranges)
+  // D30 Trimsamsa (Exact BPHS degree ranges & odd/even signs)
   const d30Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
+    const deg = getDegInSign(p);
     const isOdd = p.rashiIndex % 2 === 0;
     if (isOdd) {
-      if (deg < 5) return 0;  // Aries (Mars)
+      if (deg < 5) return 0;   // Aries (Mars)
       if (deg < 10) return 10; // Aquarius (Saturn)
       if (deg < 18) return 8;  // Sagittarius (Jupiter)
       if (deg < 25) return 2;  // Gemini (Mercury)
-      return 1;  // Taurus (Venus)
+      return 6;                // Libra (Venus)
     } else {
-      if (deg < 5) return 1;  // Taurus (Venus)
-      if (deg < 12) return 2;  // Gemini (Mercury)
-      if (deg < 20) return 8;  // Sagittarius (Jupiter)
-      if (deg < 25) return 10; // Aquarius (Saturn)
-      return 0;  // Aries (Mars)
+      if (deg < 5) return 1;   // Taurus (Venus)
+      if (deg < 12) return 5;  // Virgo (Mercury)
+      if (deg < 20) return 11; // Pisces (Jupiter)
+      if (deg < 25) return 9;  // Capricorn (Saturn)
+      return 7;                // Scorpio (Mars)
     }
   });
 
   // D40 Khavedamsa (0.75° / div)
   const d40Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 0.75);
+    const div = getDivIdx(p, 40);
     const isOdd = p.rashiIndex % 2 === 0;
     const startSign = isOdd ? 0 : 6; // Aries vs Libra
     return (startSign + div) % 12;
@@ -1517,8 +1523,7 @@ export function calculateDivisionalCharts(
 
   // D45 Akshavedamsa (0.6666° / div)
   const d45Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / (30 / 45));
+    const div = getDivIdx(p, 45);
     const signType = p.rashiIndex % 3;
     const startSign = signType === 0 ? 0 : signType === 1 ? 4 : 8; // Aries, Leo, Sag
     return (startSign + div) % 12;
@@ -1526,8 +1531,7 @@ export function calculateDivisionalCharts(
 
   // D60 Shashtiamsa (0.5° / div)
   const d60Houses = createChartHouses((p) => {
-    const deg = p.degree % 30;
-    const div = Math.floor(deg / 0.5);
+    const div = getDivIdx(p, 60);
     return (p.rashiIndex + div) % 12;
   });
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { KundaliInput, Language } from '../../types';
-import { CITY_PRESETS, CityPreset, searchCityPresets, NEPAL_77_DISTRICTS, WORLD_COUNTRIES } from '../../utils/cityPresets';
+import { CityPreset, searchCityPresets } from '../../utils/cityPresets';
 import {
   convertBSToAD,
   convertADToBS,
@@ -12,13 +12,16 @@ import {
   NEPALI_MONTHS_EN,
   BSDate
 } from '../../utils/nepaliCalendar';
-import { Calendar, Clock, MapPin, Globe, Compass, AlertTriangle, Sparkles, Check, ArrowRightLeft, Search, X } from 'lucide-react';
+import { Calendar, Clock, MapPin, Sparkles, ArrowRightLeft, Search, X } from 'lucide-react';
 
 interface BirthDetailsFormProps {
   lang: Language;
   onSubmit: (input: KundaliInput) => void;
   initialValues?: KundaliInput;
   submitButtonText?: string;
+  onCancel?: () => void;
+  cancelButtonText?: string;
+  isCalculating?: boolean;
 }
 
 export const BirthDetailsForm: React.FC<BirthDetailsFormProps> = ({
@@ -26,6 +29,9 @@ export const BirthDetailsForm: React.FC<BirthDetailsFormProps> = ({
   onSubmit,
   initialValues,
   submitButtonText,
+  onCancel,
+  cancelButtonText,
+  isCalculating = false,
 }) => {
   const [name, setName] = useState(initialValues?.name || '');
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(initialValues?.gender || 'male');
@@ -49,15 +55,38 @@ export const BirthDetailsForm: React.FC<BirthDetailsFormProps> = ({
   const [birthDate, setBirthDate] = useState<string>(initialAD);
   const [birthTime, setBirthTime] = useState(initialValues?.birthTime || '08:30');
   const [birthPlace, setBirthPlace] = useState(initialValues?.birthPlace || 'Kathmandu');
-  const [latitude, setLatitude] = useState<number>(initialValues?.latitude || 27.7172);
-  const [longitude, setLongitude] = useState<number>(initialValues?.longitude || 85.324);
-  const [timezone, setTimezone] = useState<number>(initialValues?.timezone || 5.75);
+  const [latitude, setLatitude] = useState<number>(initialValues?.latitude ?? 27.7172);
+  const [longitude, setLongitude] = useState<number>(initialValues?.longitude ?? 85.324);
+  const [timezone, setTimezone] = useState<number>(initialValues?.timezone ?? 5.75);
   const [nodeType, setNodeType] = useState<'true' | 'mean'>(initialValues?.nodeType || 'true');
   const [isDst, setIsDst] = useState<boolean>(initialValues?.isDst || false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCityDropdown, setShowCityDropdown] = useState(false);
   const [placeCategory, setPlaceCategory] = useState<'all' | 'nepal' | 'world' | 'india' | 'gulf'>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Sync form state whenever initialValues changes (e.g., entering or switching edit mode)
+  useEffect(() => {
+    if (!initialValues) return;
+    setName(initialValues.name || '');
+    setGender(initialValues.gender || 'male');
+    const nextAD = initialValues.birthDate || '1995-05-15';
+    const parts = nextAD.split(/[-/]/).map(Number);
+    const bs = convertADToBS(parts[0] || 1995, parts[1] || 5, parts[2] || 15);
+    setBirthDate(nextAD.replace(/\//g, '-'));
+    setBsYear(bs.year);
+    setBsMonth(bs.month);
+    setBsDay(bs.day);
+    setBirthTime(initialValues.birthTime || '08:30');
+    setBirthPlace(initialValues.birthPlace || 'Kathmandu');
+    setLatitude(initialValues.latitude ?? 27.7172);
+    setLongitude(initialValues.longitude ?? 85.324);
+    setTimezone(initialValues.timezone ?? 5.75);
+    setNodeType(initialValues.nodeType || 'true');
+    setIsDst(Boolean(initialValues.isDst));
+    setSearchQuery('');
+    setShowCityDropdown(false);
+  }, [initialValues]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -583,14 +612,27 @@ export const BirthDetailsForm: React.FC<BirthDetailsFormProps> = ({
           </div>
         </div>
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          className="w-full bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-amber-950 font-serif font-bold text-base py-3.5 px-6 rounded-xl shadow-xl hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
-        >
-          <Sparkles className="w-5 h-5 text-amber-950" />
-          <span>{submitButtonText || (lang === 'ne' ? 'कुण्डली निर्माण गर्नुहोस्' : 'Generate Kundali')}</span>
-        </button>
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="sm:w-auto px-6 py-3.5 rounded-xl bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-700/80 font-serif font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>{cancelButtonText || (lang === 'ne' ? 'रद्द गर्नुहोस्' : 'Cancel')}</span>
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isCalculating}
+            className="flex-1 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 text-amber-950 font-serif font-bold text-base py-3.5 px-6 rounded-xl shadow-xl hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <Sparkles className="w-5 h-5 text-amber-950" />
+            <span>{submitButtonText || (lang === 'ne' ? 'कुण्डली निर्माण गर्नुहोस्' : 'Generate Kundali')}</span>
+          </button>
+        </div>
       </form>
     </div>
   );

@@ -18,7 +18,14 @@ import {
   onAuthStateChanged,
   User,
 } from 'firebase/auth';
-import { db, auth, isFirestoreOfflineOrUnreachable } from './firebase';
+import {
+  db,
+  auth,
+  isFirestoreOfflineOrUnreachable,
+  isFirestorePermissionDenied,
+  canAttemptFirestoreRequest,
+  withFirestoreTimeout,
+} from './firebase';
 import { KundaliInput, KundaliResult } from '../types';
 
 export enum OperationType {
@@ -90,11 +97,11 @@ export interface CloudKundaliRecord {
 
 // 1. Connection Health Check as specified in Firebase guidelines
 export async function testFirestoreConnection(): Promise<boolean> {
-  if (!db || !isOnlineBrowser()) {
+  if (!db || !canAttemptFirestoreRequest()) {
     return false;
   }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await withFirestoreTimeout(getDocFromServer(doc(db, 'test', 'connection')), 4500);
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
@@ -172,7 +179,7 @@ export async function saveKundaliToCloud(
     updatedAt: new Date().toISOString(),
   };
 
-  if (!db || !isOnlineBrowser()) {
+  if (!db || !canAttemptFirestoreRequest()) {
     return record;
   }
 
@@ -182,13 +189,13 @@ export async function saveKundaliToCloud(
   try {
     if (userUid && userUid !== 'anonymous') {
       const userKundaliRef = doc(db, 'users', userUid, 'kundalis', id);
-      await setDoc(userKundaliRef, record);
+      await withFirestoreTimeout(setDoc(userKundaliRef, record), 5000);
     } else {
       const kundaliRef = doc(db, 'kundalis', id);
-      await setDoc(kundaliRef, record);
+      await withFirestoreTimeout(setDoc(kundaliRef, record), 5000);
     }
   } catch (error) {
-    if (isFirestoreOfflineOrUnreachable(error)) {
+    if (isFirestoreOfflineOrUnreachable(error) || (!auth?.currentUser && isFirestorePermissionDenied(error))) {
       return record;
     }
     handleFirestoreError(error, OperationType.WRITE, targetPath);
@@ -198,27 +205,27 @@ export async function saveKundaliToCloud(
 }
 
 export async function fetchUserKundalisFromCloud(userUid?: string): Promise<CloudKundaliRecord[]> {
-  if (!db || !isOnlineBrowser()) return [];
+  if (!db || !canAttemptFirestoreRequest()) return [];
   const records: CloudKundaliRecord[] = [];
   const path = userUid && userUid !== 'anonymous' ? `users/${userUid}/kundalis` : 'kundalis';
 
   try {
     if (userUid && userUid !== 'anonymous') {
       const q = query(collection(db, 'users', userUid, 'kundalis'), limit(50));
-      const querySnapshot = await getDocs(q);
+      const querySnapshot = await withFirestoreTimeout(getDocs(q), 4500);
       querySnapshot.forEach((docSnap) => {
         records.push(docSnap.data() as CloudKundaliRecord);
       });
     } else {
       const q = query(collection(db, 'kundalis'), orderBy('timestamp', 'desc'), limit(50));
-      const querySnapshot = await getDocs(q);
+      const querySnapshot = await withFirestoreTimeout(getDocs(q), 4500);
       querySnapshot.forEach((docSnap) => {
         records.push(docSnap.data() as CloudKundaliRecord);
       });
     }
     records.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   } catch (error) {
-    if (!isFirestoreOfflineOrUnreachable(error)) {
+    if (!isFirestoreOfflineOrUnreachable(error) && !isFirestorePermissionDenied(error)) {
       console.warn(`Firestore fetch notice (${path}):`, error);
     }
   }
@@ -227,17 +234,17 @@ export async function fetchUserKundalisFromCloud(userUid?: string): Promise<Clou
 }
 
 export async function deleteKundaliFromCloud(id: string, userUid?: string): Promise<void> {
-  if (!db || !isOnlineBrowser()) return;
+  if (!db || !canAttemptFirestoreRequest()) return;
   const targetPath =
     userUid && userUid !== 'anonymous' ? `users/${userUid}/kundalis/${id}` : `kundalis/${id}`;
   try {
     if (userUid && userUid !== 'anonymous') {
-      await deleteDoc(doc(db, 'users', userUid, 'kundalis', id));
+      await withFirestoreTimeout(deleteDoc(doc(db, 'users', userUid, 'kundalis', id)), 4500);
     } else {
-      await deleteDoc(doc(db, 'kundalis', id));
+      await withFirestoreTimeout(deleteDoc(doc(db, 'kundalis', id)), 4500);
     }
   } catch (error) {
-    if (isFirestoreOfflineOrUnreachable(error)) {
+    if (isFirestoreOfflineOrUnreachable(error) || (!auth?.currentUser && isFirestorePermissionDenied(error))) {
       return;
     }
     handleFirestoreError(error, OperationType.DELETE, targetPath);

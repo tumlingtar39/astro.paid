@@ -10,6 +10,7 @@ import {
 import { useAccessibility } from '../../context/AppSettingsContext';
 import { getYoginiMantraByNameNe } from '../../data/navagrahaMantras';
 import { toDevanagariDigits } from '../../utils/panchang';
+import { convertADToBS } from '../../utils/nepaliCalendar';
 
 interface DashaDashboardProps {
   dashaHierarchy: DashaPeriod[]; // Vimshottari (120 yrs)
@@ -67,6 +68,60 @@ function formatSafeDate(d: Date): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}/${m}/${day}`;
 }
+
+function formatBSFromAD(adStr: string, lang: Language): string {
+  if (!adStr) return '—';
+  const cleaned = adStr.trim().replace(/\//g, '-');
+  const parts = cleaned.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => isNaN(n))) return '—';
+  try {
+    const bs = convertADToBS(parts[0], parts[1], parts[2]);
+    const y = String(bs.year);
+    const m = String(bs.month).padStart(2, '0');
+    const d = String(bs.day).padStart(2, '0');
+    const formatted = `${y}/${m}/${d}`;
+    return lang === 'ne' ? toNepaliDigits(formatted) : formatted;
+  } catch {
+    return '—';
+  }
+}
+
+const DualDateCell: React.FC<{
+  dateStr: string;
+  lang: Language;
+  size?: 'md' | 'sm' | 'xs';
+  tone?: 'primary' | 'secondary' | 'muted';
+}> = ({ dateStr, lang, size = 'md', tone = 'primary' }) => {
+  const bsText = formatBSFromAD(dateStr, lang);
+  const adText = dateStr ? dateStr.trim().replace(/-/g, '/') : '—';
+  const bsSizeClass =
+    size === 'md'
+      ? 'text-xs sm:text-sm font-semibold'
+      : size === 'sm'
+      ? 'text-[11px] sm:text-xs font-medium'
+      : 'text-[10px] sm:text-[11px] font-medium';
+  const adSizeClass =
+    size === 'md' ? 'text-[11px]' : size === 'sm' ? 'text-[10px]' : 'text-[9px] sm:text-[10px]';
+  const bsToneClass =
+    tone === 'primary'
+      ? 'text-amber-100'
+      : tone === 'secondary'
+      ? 'text-amber-200/95'
+      : 'text-amber-200/80';
+
+  return (
+    <div className="leading-tight whitespace-nowrap">
+      <div className={`font-mono ${bsSizeClass} ${bsToneClass}`}>
+        <span className="font-sans text-[10px] text-amber-400/90 mr-1">BS</span>
+        {bsText}
+      </div>
+      <div className={`font-mono text-amber-300/75 ${adSizeClass}`}>
+        <span className="font-sans text-[9px] text-amber-500/80 mr-1">AD</span>
+        {adText}
+      </div>
+    </div>
+  );
+};
 
 function formatDurationText(startMs: number, endMs: number, lang: Language): string {
   const diffDays = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)));
@@ -440,13 +495,13 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                 <th className={`${tableHeadClass} w-[34%]`}>
                   {lang === 'ne' ? 'दशा (ग्रह प्रणाली)' : 'Dasha Period'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
-                  {lang === 'ne' ? 'सुरु मिति' : 'Start Date'}
+                <th className={`${tableHeadClass} w-[23%]`}>
+                  {lang === 'ne' ? 'सुरु मिति (BS / AD)' : 'Start Date (BS / AD)'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
-                  {lang === 'ne' ? 'अन्त्य मिति' : 'End Date'}
+                <th className={`${tableHeadClass} w-[23%]`}>
+                  {lang === 'ne' ? 'अन्त्य मिति (BS / AD)' : 'End Date (BS / AD)'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
+                <th className={`${tableHeadClass} w-[20%]`}>
                   {lang === 'ne' ? 'अवधि' : 'Duration'}
                 </th>
               </tr>
@@ -496,11 +551,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                           </span>
                         </div>
                       </td>
-                      <td className={`${tableCellPadding} font-mono text-amber-200/90 text-xs sm:text-sm`}>
-                        {maha.startDate}
+                      <td className={tableCellPadding}>
+                        <DualDateCell dateStr={maha.startDate} lang={lang} size="md" tone="primary" />
                       </td>
-                      <td className={`${tableCellPadding} font-mono text-amber-200/90 text-xs sm:text-sm`}>
-                        {maha.endDate}
+                      <td className={tableCellPadding}>
+                        <DualDateCell dateStr={maha.endDate} lang={lang} size="md" tone="primary" />
                       </td>
                       <td className={`${tableCellPadding} text-amber-300 font-medium text-xs sm:text-sm`}>
                         {mahaDurationText}
@@ -559,11 +614,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                   </span>
                                 </div>
                               </td>
-                              <td className={`${tableCellPadding} font-mono text-amber-200/80 text-[11px] sm:text-xs`}>
-                                {antar.startDate}
+                              <td className={tableCellPadding}>
+                                <DualDateCell dateStr={antar.startDate} lang={lang} size="sm" tone="secondary" />
                               </td>
-                              <td className={`${tableCellPadding} font-mono text-amber-200/80 text-[11px] sm:text-xs`}>
-                                {antar.endDate}
+                              <td className={tableCellPadding}>
+                                <DualDateCell dateStr={antar.endDate} lang={lang} size="sm" tone="secondary" />
                               </td>
                               <td className={`${tableCellPadding} text-amber-300/90 text-[11px] sm:text-xs`}>
                                 {antarDurText}
@@ -622,11 +677,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                           </span>
                                         </div>
                                       </td>
-                                      <td className={`${tableCellPadding} font-mono text-amber-200/70 text-[10px] sm:text-[11px]`}>
-                                        {prat.startDate}
+                                      <td className={tableCellPadding}>
+                                        <DualDateCell dateStr={prat.startDate} lang={lang} size="xs" tone="secondary" />
                                       </td>
-                                      <td className={`${tableCellPadding} font-mono text-amber-200/70 text-[10px] sm:text-[11px]`}>
-                                        {prat.endDate}
+                                      <td className={tableCellPadding}>
+                                        <DualDateCell dateStr={prat.endDate} lang={lang} size="xs" tone="secondary" />
                                       </td>
                                       <td className={`${tableCellPadding} text-amber-400/80 text-[10px] sm:text-[11px]`}>
                                         {pratDurText}
@@ -664,11 +719,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                                 )}
                                               </div>
                                             </td>
-                                            <td className={`${tableCellPadding} font-mono text-amber-300/70 text-[10px]`}>
-                                              {sook.startDate}
+                                            <td className={tableCellPadding}>
+                                              <DualDateCell dateStr={sook.startDate} lang={lang} size="xs" tone="muted" />
                                             </td>
-                                            <td className={`${tableCellPadding} font-mono text-amber-300/70 text-[10px]`}>
-                                              {sook.endDate}
+                                            <td className={tableCellPadding}>
+                                              <DualDateCell dateStr={sook.endDate} lang={lang} size="xs" tone="muted" />
                                             </td>
                                             <td className={`${tableCellPadding} text-amber-300/70 text-[10px]`}>
                                               {sookDurText}
@@ -717,13 +772,13 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                 <th className={`${tableHeadClass} w-[34%]`}>
                   {lang === 'ne' ? 'योगिनी (स्वामी ग्रह)' : 'Yogini (Ruler)'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
-                  {lang === 'ne' ? 'सुरु मिति' : 'Start Date'}
+                <th className={`${tableHeadClass} w-[23%]`}>
+                  {lang === 'ne' ? 'सुरु मिति (BS / AD)' : 'Start Date (BS / AD)'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
-                  {lang === 'ne' ? 'अन्त्य मिति' : 'End Date'}
+                <th className={`${tableHeadClass} w-[23%]`}>
+                  {lang === 'ne' ? 'अन्त्य मिति (BS / AD)' : 'End Date (BS / AD)'}
                 </th>
-                <th className={`${tableHeadClass} w-[22%]`}>
+                <th className={`${tableHeadClass} w-[20%]`}>
                   {lang === 'ne' ? 'अवधि' : 'Duration'}
                 </th>
               </tr>
@@ -776,11 +831,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                           </span>
                         </div>
                       </td>
-                      <td className={`${tableCellPadding} font-mono text-amber-200/90 text-xs sm:text-sm`}>
-                        {yog.startDate}
+                      <td className={tableCellPadding}>
+                        <DualDateCell dateStr={yog.startDate} lang={lang} size="md" tone="primary" />
                       </td>
-                      <td className={`${tableCellPadding} font-mono text-amber-200/90 text-xs sm:text-sm`}>
-                        {yog.endDate}
+                      <td className={tableCellPadding}>
+                        <DualDateCell dateStr={yog.endDate} lang={lang} size="md" tone="primary" />
                       </td>
                       <td className={`${tableCellPadding} text-amber-300 font-medium text-xs sm:text-sm`}>
                         {yogDurationText}
@@ -839,11 +894,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                   </span>
                                 </div>
                               </td>
-                              <td className={`${tableCellPadding} font-mono text-amber-200/80 text-[11px] sm:text-xs`}>
-                                {antar.startDate}
+                              <td className={tableCellPadding}>
+                                <DualDateCell dateStr={antar.startDate} lang={lang} size="sm" tone="secondary" />
                               </td>
-                              <td className={`${tableCellPadding} font-mono text-amber-200/80 text-[11px] sm:text-xs`}>
-                                {antar.endDate}
+                              <td className={tableCellPadding}>
+                                <DualDateCell dateStr={antar.endDate} lang={lang} size="sm" tone="secondary" />
                               </td>
                               <td className={`${tableCellPadding} text-amber-300/90 text-[11px] sm:text-xs`}>
                                 {antarDurText}
@@ -902,11 +957,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                           </span>
                                         </div>
                                       </td>
-                                      <td className={`${tableCellPadding} font-mono text-amber-200/70 text-[10px] sm:text-[11px]`}>
-                                        {prat.startDate}
+                                      <td className={tableCellPadding}>
+                                        <DualDateCell dateStr={prat.startDate} lang={lang} size="xs" tone="secondary" />
                                       </td>
-                                      <td className={`${tableCellPadding} font-mono text-amber-200/70 text-[10px] sm:text-[11px]`}>
-                                        {prat.endDate}
+                                      <td className={tableCellPadding}>
+                                        <DualDateCell dateStr={prat.endDate} lang={lang} size="xs" tone="secondary" />
                                       </td>
                                       <td className={`${tableCellPadding} text-amber-400/80 text-[10px] sm:text-[11px]`}>
                                         {pratDurText}
@@ -944,11 +999,11 @@ export const DashaDashboard: React.FC<DashaDashboardProps> = ({
                                                 )}
                                               </div>
                                             </td>
-                                            <td className={`${tableCellPadding} font-mono text-amber-300/70 text-[10px]`}>
-                                              {sook.startDate}
+                                            <td className={tableCellPadding}>
+                                              <DualDateCell dateStr={sook.startDate} lang={lang} size="xs" tone="muted" />
                                             </td>
-                                            <td className={`${tableCellPadding} font-mono text-amber-300/70 text-[10px]`}>
-                                              {sook.endDate}
+                                            <td className={tableCellPadding}>
+                                              <DualDateCell dateStr={sook.endDate} lang={lang} size="xs" tone="muted" />
                                             </td>
                                             <td className={`${tableCellPadding} text-amber-300/70 text-[10px]`}>
                                               {sookDurText}

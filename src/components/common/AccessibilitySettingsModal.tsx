@@ -606,8 +606,8 @@ export const AccessibilitySettingsModal: React.FC<AccessibilitySettingsModalProp
                   </span>
                   <p className="text-[11px] text-stone-400 mt-0.5">
                     {isNepali
-                      ? 'D2, D20, D24, D30 आदि वर्गहरूमा राहु-केतु शास्त्रीय पाराशरी मानक वा सधैं आमने-सामने राख्ने'
-                      : 'Choose between pure Parashari math (conjoined in D2/D20/D24/D30) or opposite 7th house.'}
+                      ? 'D2, D16, D20, D24, D30, D40, D45 वर्गहरूमा राहु-केतु शास्त्रीय पाराशरी मानक वा सधैं आमने-सामने राख्ने'
+                      : 'Choose between pure Parashari math (conjoined in D2/D16/D20/D24/D30/D40/D45) or opposite 7th house.'}
                   </p>
                 </div>
 
@@ -636,8 +636,8 @@ export const AccessibilitySettingsModal: React.FC<AccessibilitySettingsModalProp
                       </div>
                       <p className="text-[10px] text-stone-400 mt-1">
                         {isNepali
-                          ? 'BPHS र जगन्नाथ होरा मानक (D2, D20, D24, D30 मा एकै ठाउँ)'
-                          : 'BPHS shastric math (conjoined in D2, D20, D24, D30)'}
+                          ? 'BPHS र जगन्नाथ होरा मानक (D2, D16, D20, D24, D30, D40, D45 मा एकै ठाउँ)'
+                          : 'BPHS shastric math (conjoined in D2, D16, D20, D24, D30, D40, D45)'}
                       </p>
                     </div>
                   </button>

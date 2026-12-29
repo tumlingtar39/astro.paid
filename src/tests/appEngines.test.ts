@@ -502,6 +502,83 @@ describe('Astrology Calculation Engine Accuracy Tests', () => {
     expect(oppKetuHouse!.houseNum).toBe(expectedKetuHouse);
   });
 
+  it('13. Shodashvarga Accuracy: D30 BPHS Odd/Even Table & All 9 Planets Present in D1-D60', () => {
+    const testDate = new Date(Date.UTC(1995, 4, 15, 2, 45, 0));
+    const ayanamsa = calculateLahiriAyanamsa(calculateJulianDay(testDate));
+    const planets = calculatePlanetaryPositions(testDate, ayanamsa, 45.0, 'true');
+
+    // Verify all 16 divisional charts have strictly all 9 Grahas (no dropped or duplicated planets)
+    for (const mode of ['parashari', 'opposite'] as const) {
+      const charts = calculateDivisionalCharts(planets, mode);
+      expect(charts.length).toBe(16);
+
+      for (const chart of charts) {
+        const allPlacedPlanets = chart.houses.flatMap((h) => h.planets);
+        expect(allPlacedPlanets.length).toBe(9);
+        expect(new Set(allPlacedPlanets).size).toBe(9);
+
+        const rahuH = chart.houses.find((h) => h.planets.includes('राहु'))!;
+        const ketuH = chart.houses.find((h) => h.planets.includes('केतु'))!;
+        const diff = (ketuH.signIndex - rahuH.signIndex + 12) % 12;
+
+        if (mode === 'opposite') {
+          expect(diff).toBe(6); // Strictly 7th house opposite in ALL 16 charts
+        } else {
+          if (['D2', 'D16', 'D20', 'D24', 'D30', 'D40', 'D45'].includes(chart.code)) {
+            expect(diff).toBe(0);
+          } else {
+            expect(diff).toBe(6);
+          }
+        }
+      }
+    }
+
+    // Verify exact BPHS D30 (Trimsamsa) for all 10 odd/even degree bands + boundary edge cases
+    const makePlanet = (id: string, nameNe: string, rashiIndex: number, degreeInSign: number) => ({
+      ...planets.find((p) => p.id === id)!,
+      id,
+      nameNe,
+      rashiIndex,
+      degree: rashiIndex * 30 + degreeInSign,
+      degreeInSign,
+    });
+
+    const d30ProbePlanets = [
+      makePlanet('lagna', 'लग्न', 0, 2.0),         // Odd (Aries) 0-5° -> Aries (0)
+      makePlanet('sun', 'सूर्य', 0, 2.0),          // Odd 0-5° -> Aries (0)
+      makePlanet('moon', 'चन्द्र', 0, 7.5),        // Odd 5-10° -> Aquarius (10)
+      makePlanet('mars', 'मंगल', 0, 14.0),         // Odd 10-18° -> Sagittarius (8)
+      makePlanet('mercury', 'बुध', 0, 22.0),       // Odd 18-25° -> Gemini (2)
+      makePlanet('jupiter', 'गुरु', 0, 29.9999),   // Odd 25-30° -> Libra (6)
+      makePlanet('venus', 'शुक्र', 1, 2.5),        // Even (Taurus) 0-5° -> Taurus (1)
+      makePlanet('saturn', 'शनि', 1, 8.0),         // Even 5-12° -> Virgo (5)
+      makePlanet('rahu', 'राहु', 1, 15.0),         // Even 12-20° -> Pisces (11)
+      makePlanet('ketu', 'केतु', 1, 22.0),         // Even 20-25° -> Capricorn (9)
+    ];
+
+    const d30Charts = calculateDivisionalCharts(d30ProbePlanets, 'parashari');
+    const d30 = d30Charts.find((c) => c.code === 'D30')!;
+    const getSign = (name: string) => d30.houses.find((h) => h.planets.includes(name))!.signIndex;
+
+    expect(d30.houses[0].signIndex).toBe(0);   // Lagna: Aries
+    expect(getSign('सूर्य')).toBe(0);          // Odd 0-5° -> Aries
+    expect(getSign('चन्द्र')).toBe(10);        // Odd 5-10° -> Aquarius
+    expect(getSign('मंगल')).toBe(8);           // Odd 10-18° -> Sagittarius
+    expect(getSign('बुध')).toBe(2);            // Odd 18-25° -> Gemini
+    expect(getSign('गुरु')).toBe(6);           // Odd 25-30° -> Libra
+    expect(getSign('शुक्र')).toBe(1);          // Even 0-5° -> Taurus
+    expect(getSign('शनि')).toBe(5);            // Even 5-12° -> Virgo
+    expect(getSign('राहु')).toBe(11);          // Even 12-20° -> Pisces
+    expect(getSign('केतु')).toBe(9);           // Even 20-25° -> Capricorn
+
+    // Even 25-30° -> Scorpio (7)
+    const even25to30 = calculateDivisionalCharts(
+      [...d30ProbePlanets.filter((p) => p.id !== 'sun'), makePlanet('sun', 'सूर्य', 1, 29.5)],
+      'parashari'
+    ).find((c) => c.code === 'D30')!;
+    expect(even25to30.houses.find((h) => h.planets.includes('सूर्य'))!.signIndex).toBe(7);
+  });
+
 });
 
 // --- lazyWithRetry.test.ts ---

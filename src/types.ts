@@ -399,6 +399,38 @@ export interface YearlyPredictionResult {
   };
   yearlyRemediesNe: string[];
   yearlyRemediesEn: string[];
+  gocharInfo?: {
+    referenceDateAD: string;
+    jupiterSignNe: string;
+    jupiterSignEn: string;
+    jupiterHouseFromMoon: number;
+    jupiterHouseFromLagna: number;
+    jupiterStatusNe: string;
+    jupiterStatusEn: string;
+    saturnSignNe: string;
+    saturnSignEn: string;
+    saturnHouseFromMoon: number;
+    saturnHouseFromLagna: number;
+    saturnStatusNe: string;
+    saturnStatusEn: string;
+    sadeSatiPhaseNe?: string;
+    sadeSatiPhaseEn?: string;
+    rahuSignNe: string;
+    rahuSignEn: string;
+    rahuHouseFromMoon: number;
+    rahuHouseFromLagna: number;
+    ketuSignNe: string;
+    ketuSignEn: string;
+    ketuHouseFromMoon: number;
+    ketuHouseFromLagna: number;
+    munthaHouse: number;
+    munthaSignNe: string;
+    munthaSignEn: string;
+    munthaStatusNe: string;
+    munthaStatusEn: string;
+    dashaRelationNe: string;
+    dashaRelationEn: string;
+  };
 }
 
 export interface KundaliResult {

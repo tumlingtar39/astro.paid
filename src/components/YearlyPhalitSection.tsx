@@ -6,7 +6,6 @@ import {
   WORLD_COUNTRIES,
   evaluateCountryForKundali,
   CountryAstroEvaluation,
-  WorldCountryData
 } from '../utils/worldCountryAstroEngine';
 import { BirthDetailsForm } from './kundali/BirthDetailsForm';
 import { getNavagrahaMantraByNameNe } from '../data/navagrahaMantras';
@@ -15,39 +14,23 @@ import {
   Calendar,
   Sparkles,
   Plane,
-  Heart,
   Briefcase,
-  DollarSign,
   Globe,
-  Home,
-  Activity,
-  Award,
-  BookOpen,
-  HelpCircle,
   Clock,
   Printer,
   ChevronLeft,
   ChevronRight,
-  Filter,
   Search,
-  CheckCircle2,
   ShieldCheck,
-  Send,
-  Loader2,
   UserCheck,
-  Building,
-  GraduationCap,
-  Users,
   Layers,
-  Coins,
-  TrendingUp,
   Flame,
-  Info,
   Compass,
   X,
   MapPin,
   LayoutGrid,
-  ArrowRight
+  ArrowRight,
+  Pencil
 } from 'lucide-react';
 import { fetchUserKundalisFromCloud } from '../lib/firestoreService';
 import { SubscriptionGateCard } from './subscription/SubscriptionGateCard';
@@ -75,7 +58,7 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
   const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
   const [countrySearchQuery, setCountrySearchQuery] = useState<string>('');
   const [countryContinentFilter, setCountryContinentFilter] = useState<string>('all');
-  const { isSubscribed, hasAccessToPhalit, openSubscriptionModal } = useSubscription();
+  const { hasAccessToPhalit } = useSubscription();
 
   // Scroll to top smoothly when any phalit is tapped so native reads without menus covering
   useEffect(() => {
@@ -90,6 +73,7 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
   const [savedProfiles, setSavedProfiles] = useState<Array<{ id: string; input: KundaliInput; result: KundaliResult }>>([]);
   const [showProfileSelector, setShowProfileSelector] = useState<boolean>(false);
   const [showCustomForm, setShowCustomForm] = useState<boolean>(false);
+  const [editingInput, setEditingInput] = useState<KundaliInput | null>(null);
 
   // Synchronize when initial props change
   useEffect(() => {
@@ -163,11 +147,19 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
     return generateYearlyPrediction(activeKundali, targetYear);
   }, [activeKundali, targetYear]);
 
-  // Evaluated selected country for user's Kundali
+  // Evaluated selected country for user's Kundali (dynamically reflects selected year's running Dasha & Gochar)
   const selectedCountryEval: CountryAstroEvaluation | null = useMemo(() => {
-    if (!selectedCountryId || !activeKundali) return null;
-    return evaluateCountryForKundali(selectedCountryId, activeKundali, targetYear);
-  }, [selectedCountryId, activeKundali, targetYear]);
+    if (!selectedCountryId || !activeKundali || !prediction) return null;
+    return evaluateCountryForKundali(selectedCountryId, activeKundali, targetYear, {
+      dashaSummaryNe: prediction.dashaInfo.periodSummaryNe,
+      dashaSummaryEn: prediction.dashaInfo.periodSummaryEn,
+      gocharScore: prediction.overallScore,
+      visaMonthsNe: prediction.keyAuspiciousMonthsNe.join(', '),
+      visaMonthsEn: prediction.keyAuspiciousMonthsEn.join(', '),
+      rahuSignNe: prediction.gocharInfo?.rahuSignNe,
+      rahuSignEn: prediction.gocharInfo?.rahuSignEn
+    });
+  }, [selectedCountryId, activeKundali, targetYear, prediction]);
 
   // Filtered world countries list for selection/search
   const filteredWorldCountries = useMemo(() => {
@@ -191,6 +183,7 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
     setActiveInput(input);
     setActiveKundali(res);
     setShowCustomForm(false);
+    setEditingInput(null);
     onKundaliChange?.(res, input);
     try {
       sessionStorage.setItem('active_kundali', JSON.stringify({ input, result: res }));
@@ -785,8 +778,34 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowCustomForm(!showCustomForm)}
-              className="bg-amber-900/50 hover:bg-amber-800 text-amber-200 border border-amber-700 px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+              onClick={() => {
+                if (showCustomForm && editingInput) {
+                  setShowCustomForm(false);
+                  setEditingInput(null);
+                } else {
+                  setEditingInput(activeInput);
+                  setShowCustomForm(true);
+                  setShowProfileSelector(false);
+                }
+              }}
+              className="bg-amber-800/80 hover:bg-amber-700 text-amber-100 border border-amber-500/80 px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 text-amber-300" />
+              <span>{lang === 'ne' ? 'सच्याउनुहोस्' : 'Edit'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (showCustomForm && !editingInput) {
+                  setShowCustomForm(false);
+                } else {
+                  setEditingInput(null);
+                  setShowCustomForm(true);
+                  setShowProfileSelector(false);
+                }
+              }}
+              className="bg-amber-900/50 hover:bg-amber-800 text-amber-200 border border-amber-700 px-3 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>{lang === 'ne' ? 'नयाँ विवरण' : 'New Chart'}</span>
@@ -836,22 +855,40 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
           </div>
         )}
 
-        {/* Custom Birth Form Drawer */}
+        {/* Custom / Edit Birth Form Drawer */}
         {showCustomForm && (
           <div className="mt-4 p-4 bg-black/95 border border-amber-600/60 rounded-xl animate-fadeIn">
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-amber-800/50">
               <h4 className="text-sm font-serif font-bold text-amber-200">
-                {lang === 'ne' ? 'नयाँ व्यक्तिको जन्म विवरण भर्नुहोस्' : 'Enter New Birth Details'}
+                {editingInput
+                  ? (lang === 'ne' ? `"${editingInput.name}" को जन्म विवरण सच्याउनुहोस्` : `Edit Birth Details for "${editingInput.name}"`)
+                  : (lang === 'ne' ? 'नयाँ व्यक्तिको जन्म विवरण भर्नुहोस्' : 'Enter New Birth Details')}
               </h4>
               <button
                 type="button"
-                onClick={() => setShowCustomForm(false)}
-                className="text-xs text-amber-400 hover:text-amber-100 underline"
+                onClick={() => {
+                  setShowCustomForm(false);
+                  setEditingInput(null);
+                }}
+                className="text-xs text-amber-400 hover:text-amber-100 underline cursor-pointer"
               >
                 {lang === 'ne' ? 'बन्द गर्नुहोस्' : 'Close'}
               </button>
             </div>
-            <BirthDetailsForm lang={lang} onSubmit={handleCalculateNew} />
+            <BirthDetailsForm
+              lang={lang}
+              onSubmit={handleCalculateNew}
+              initialValues={editingInput || undefined}
+              submitButtonText={
+                editingInput
+                  ? (lang === 'ne' ? 'अपडेट गरी फलित हेर्नुहोस्' : 'Update Phalit')
+                  : undefined
+              }
+              onCancel={() => {
+                setShowCustomForm(false);
+                setEditingInput(null);
+              }}
+            />
           </div>
         )}
 
@@ -937,6 +974,75 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
               className="w-full h-2 bg-amber-950 rounded-lg appearance-none cursor-pointer accent-amber-500 border border-amber-700/50"
             />
           </div>
+
+          {/* Live Running Planets & Gochar Strip — Updates immediately on every year change */}
+          {prediction.gocharInfo && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-amber-800/50 text-[11px]">
+              <div className="bg-black/60 border border-amber-700/50 rounded-xl px-2.5 py-2 space-y-0.5">
+                <span className="text-amber-400/80 block text-[10px]">
+                  {lang === 'ne' ? 'वार्षिक शुभता' : 'Year Score'}
+                </span>
+                <div className="font-bold text-amber-200 flex items-center gap-1.5">
+                  <span className="font-mono text-sm">{toNepaliDigits(prediction.overallScore)}%</span>
+                  <span className="text-[10px] text-amber-300 truncate">
+                    {lang === 'ne' ? prediction.overallRatingNe : prediction.overallRatingEn}
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-black/60 border border-amber-700/50 rounded-xl px-2.5 py-2 space-y-0.5">
+                <span className="text-amber-400/80 block text-[10px]">
+                  {lang === 'ne' ? 'गुरु गोचर (चन्द्रबाट)' : 'Jupiter Transit'}
+                </span>
+                <div className="font-bold text-amber-100 truncate">
+                  {lang === 'ne'
+                    ? `${prediction.gocharInfo.jupiterSignNe} (${toNepaliDigits(prediction.gocharInfo.jupiterHouseFromMoon)} औँ)`
+                    : `${prediction.gocharInfo.jupiterSignEn} (H${prediction.gocharInfo.jupiterHouseFromMoon})`}
+                </div>
+              </div>
+
+              <div className={`border rounded-xl px-2.5 py-2 space-y-0.5 ${
+                prediction.gocharInfo.sadeSatiPhaseNe
+                  ? 'bg-rose-950/50 border-rose-600/60'
+                  : 'bg-black/60 border-amber-700/50'
+              }`}>
+                <span className={`block text-[10px] ${
+                  prediction.gocharInfo.sadeSatiPhaseNe ? 'text-rose-300' : 'text-amber-400/80'
+                }`}>
+                  {lang === 'ne'
+                    ? (prediction.gocharInfo.sadeSatiPhaseNe || 'शनि गोचर (चन्द्रबाट)')
+                    : (prediction.gocharInfo.sadeSatiPhaseEn || 'Saturn Transit')}
+                </span>
+                <div className="font-bold text-amber-100 truncate">
+                  {lang === 'ne'
+                    ? `${prediction.gocharInfo.saturnSignNe} (${toNepaliDigits(prediction.gocharInfo.saturnHouseFromMoon)} औँ)`
+                    : `${prediction.gocharInfo.saturnSignEn} (H${prediction.gocharInfo.saturnHouseFromMoon})`}
+                </div>
+              </div>
+
+              <div className="bg-black/60 border border-amber-700/50 rounded-xl px-2.5 py-2 space-y-0.5">
+                <span className="text-amber-400/80 block text-[10px]">
+                  {lang === 'ne' ? 'राहु / केतु गोचर' : 'Rahu / Ketu Transit'}
+                </span>
+                <div className="font-bold text-amber-100 truncate">
+                  {lang === 'ne'
+                    ? `${prediction.gocharInfo.rahuSignNe} / ${prediction.gocharInfo.ketuSignNe}`
+                    : `${prediction.gocharInfo.rahuSignEn} / ${prediction.gocharInfo.ketuSignEn}`}
+                </div>
+              </div>
+
+              <div className="col-span-2 sm:col-span-1 bg-black/60 border border-amber-700/50 rounded-xl px-2.5 py-2 space-y-0.5">
+                <span className="text-amber-400/80 block text-[10px]">
+                  {lang === 'ne' ? 'वर्षफल मुन्था' : 'Annual Muntha'}
+                </span>
+                <div className="font-bold text-amber-100 truncate">
+                  {lang === 'ne'
+                    ? `${prediction.gocharInfo.munthaSignNe} (${toNepaliDigits(prediction.gocharInfo.munthaHouse)} औँ भाव)`
+                    : `${prediction.gocharInfo.munthaSignEn} (H${prediction.gocharInfo.munthaHouse})`}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1365,6 +1471,11 @@ export const YearlyPhalitSection: React.FC<YearlyPhalitSectionProps> = ({
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* Dynamic Year Overview Summary */}
+            <div className="p-4 bg-black/50 border border-amber-700/50 rounded-xl text-xs sm:text-sm text-amber-100/95 leading-relaxed">
+              {lang === 'ne' ? prediction.overallSummaryNe : prediction.overallSummaryEn}
             </div>
 
             {/* Dasha Hierarchy Cards (Maha, Antar, Pratyantar) */}

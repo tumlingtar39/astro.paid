@@ -947,7 +947,16 @@ export const WORLD_COUNTRIES: WorldCountryData[] = [
 export function evaluateCountryForKundali(
   countryInput: WorldCountryData | string,
   kundali: KundaliResult,
-  targetYearAD: number
+  targetYearAD: number,
+  activeContext?: {
+    dashaSummaryNe?: string;
+    dashaSummaryEn?: string;
+    gocharScore?: number;
+    visaMonthsNe?: string;
+    visaMonthsEn?: string;
+    rahuSignNe?: string;
+    rahuSignEn?: string;
+  }
 ): CountryAstroEvaluation {
   const country: WorldCountryData = typeof countryInput === 'string'
     ? WORLD_COUNTRIES.find(c => c.id === countryInput || c.nameEn.toLowerCase() === countryInput.toLowerCase() || c.nameNe.includes(countryInput)) || {
@@ -971,7 +980,6 @@ export function evaluateCountryForKundali(
   const houses = kundali.houses || [];
   const h12 = houses.find(h => h.house === 12) || { sign: 'मीन', planets: [] };
   const h9 = houses.find(h => h.house === 9) || { sign: 'धनु', planets: [] };
-  const h10 = houses.find(h => h.house === 10) || { sign: 'मकर', planets: [] };
   const h1 = houses.find(h => h.house === 1) || { sign: kundali.lagna || 'मेष', planets: [] };
 
   const waterSigns = ['कर्कट', 'वृश्चिक', 'मीन'];
@@ -988,7 +996,7 @@ export function evaluateCountryForKundali(
   const is9Fire = fireSigns.includes(h9.sign);
   const is9Air = airSigns.includes(h9.sign);
 
-  const dashaText = (kundali.currentDashaSummary || '').toLowerCase();
+  const dashaText = (activeContext?.dashaSummaryNe || kundali.currentDashaSummary || '').toLowerCase();
   const dashaResonance = country.rulingPlanets.some(p => dashaText.includes(p.toLowerCase()));
 
   // Dynamic seed based on Lagna, Rashi, and Target Year
@@ -1010,8 +1018,11 @@ export function evaluateCountryForKundali(
   if (h9.planets.length > 0) score += 3;
   if (h12.planets.includes('राहु') || h12.planets.includes('शुक्र') || h12.planets.includes('चन्द्र')) score += 5;
 
-  // Dasha resonance bonus
-  if (dashaResonance) score += 6;
+  // Dasha resonance bonus (driven by selected target year!)
+  if (dashaResonance) score += 8;
+  if (typeof activeContext?.gocharScore === 'number') {
+    score += Math.round((activeContext.gocharScore - 62) * 0.35);
+  }
 
   // Lagna element compatibility
   const isLagnaFire = fireSigns.includes(h1.sign);
@@ -1027,8 +1038,8 @@ export function evaluateCountryForKundali(
   // Micro variance for deterministic uniqueness
   score += (chartSeed % 5);
 
-  // Clamp score strictly between 68 and 98
-  const finalScore = Math.max(68, Math.min(98, Math.round(score)));
+  // Clamp score strictly between 48 and 98 so yearly shifts remain realistic
+  const finalScore = Math.max(48, Math.min(98, Math.round(score)));
 
   let gradeNe = 'उत्तम';
   let gradeEn = 'Favorable';
@@ -1045,7 +1056,7 @@ export function evaluateCountryForKundali(
     gradeEn = 'Favorable';
     priorityBadgeNe = 'राम्रो दोस्रो विकल्प';
     priorityBadgeEn = 'Strong Alternative Choice';
-  } else if (finalScore >= 74) {
+  } else if (finalScore >= 70) {
     gradeNe = 'मध्यम (सन्तुलित)';
     gradeEn = 'Balanced';
     priorityBadgeNe = 'अनुकूल विकल्प';
@@ -1057,34 +1068,47 @@ export function evaluateCountryForKundali(
     priorityBadgeEn = 'Alternative';
   }
 
-  const travelYogaPercent = Math.min(98, Math.max(75, finalScore + 2));
-  const travelYogaStrengthNe = travelYogaPercent >= 90
+  const travelYogaPercent = Math.min(98, Math.max(50, finalScore + 2));
+  const travelYogaStrengthNe = travelYogaPercent >= 88
     ? `अति प्रबल (${travelYogaPercent}%)`
-    : `प्रबल (${travelYogaPercent}%)`;
-  const travelYogaStrengthEn = travelYogaPercent >= 90
+    : travelYogaPercent >= 74
+    ? `प्रबल (${travelYogaPercent}%)`
+    : `मध्यम (${travelYogaPercent}%)`;
+  const travelYogaStrengthEn = travelYogaPercent >= 88
     ? `Very Strong (${travelYogaPercent}%)`
-    : `Strong (${travelYogaPercent}%)`;
+    : travelYogaPercent >= 74
+    ? `Strong (${travelYogaPercent}%)`
+    : `Moderate (${travelYogaPercent}%)`;
 
   const settlementProspectsNe = finalScore >= 88
     ? `स्थायी बसोबास (PR) तथा दीर्घकालीन करिअरका लागि ${finalScore}% अति अनुकूल योग`
-    : finalScore >= 80
+    : finalScore >= 76
     ? `उच्च अध्ययन, दक्ष जनशक्ति वा व्यावसायिक भिसाका लागि ${finalScore}% राम्रो सम्भावना`
-    : `अनुबन्धित रोजगारी वा अल्पकालीन अध्ययनका लागि ${finalScore}% उपयुक्त`;
+    : `अनुबन्धित रोजगारी वा तयारीसहित प्रयासका लागि ${finalScore}% मध्यम सम्भावना`;
 
   const settlementProspectsEn = finalScore >= 88
     ? `${finalScore}% Highly Favorable for Permanent Residency (PR) & Long-term Career`
     : `${finalScore}% Good Prospects for Higher Studies & Skilled Work Visa`;
 
-  const visaSuccessTimingNe = finalScore >= 88
+  const visaSuccessTimingNe = activeContext?.visaMonthsNe
+    ? `वर्ष ${targetYearAD}: ${activeContext.visaMonthsNe} महिनामा भिसा आवेदन गर्दा अनुकूल रहनेछ।`
+    : finalScore >= 88
     ? 'भाद्र, असोज, माघ र चैत्र महिनामा भिसा आवेदन गर्दा सर्वोत्तम सफलता मिल्नेछ।'
     : 'वैशाख, असार, कार्तिक र फागुन महिनामा भिसा कागजात पेश गर्दा अनुकूल रहनेछ।';
 
-  const visaSuccessTimingEn = finalScore >= 88
+  const visaSuccessTimingEn = activeContext?.visaMonthsEn
+    ? `Year ${targetYearAD}: Filing during ${activeContext.visaMonthsEn} is most favorable.`
+    : finalScore >= 88
     ? 'Visa filing during Aug-Oct & Jan-Apr yields peak approval chances.'
     : 'Visa filing during Apr-Jul & Oct-Mar is favorable.';
 
-  const planetaryReasonNe = `तपाईँको कुण्डलीको लग्न (${kundali.lagna || 'मेष'}), चन्द्र राशी (${kundali.rashi || 'मेष'}), १२ औँ भाव (${h12.sign}) र ${country.rulingPlanets.join(', ')} को प्रभावले ${country.nameNe} मा यात्रा गर्दा तपाईँको लागि कार्यसिद्धि र उन्नति हुनेछ।`;
-  const planetaryReasonEn = `Alignment between your Lagna (${kundali.lagna}), Moon Sign (${kundali.rashi}), 12th House (${h12.sign}), and ${country.rulingPlanets.join(', ')} energies creates favorable circumstances for ${country.nameEn}.`;
+  const yearDashaLabelNe = activeContext?.dashaSummaryNe
+    ? `वर्ष ${targetYearAD} को सक्रिय दशा (${activeContext.dashaSummaryNe})`
+    : `वर्ष ${targetYearAD} को ग्रह स्थिति`;
+  const rahuNoteNe = activeContext?.rahuSignNe ? ` र राहु गोचर (${activeContext.rahuSignNe})` : '';
+
+  const planetaryReasonNe = `तपाईँको कुण्डलीको लग्न (${kundali.lagna || 'मेष'}), चन्द्र राशी (${kundali.rashi || 'मेष'}), १२ औँ भाव (${h12.sign}), ${yearDashaLabelNe}${rahuNoteNe} र ${country.rulingPlanets.join(', ')} को प्रभाव अनुसार ${country.nameNe} का लागि वर्ष ${targetYearAD} मा ${finalScore}% अनुकूलता देखिन्छ।`;
+  const planetaryReasonEn = `Alignment of Lagna (${kundali.lagna}), Moon (${kundali.rashi}), 12th House (${h12.sign}), ${activeContext?.dashaSummaryEn || 'active dasha'} in ${targetYearAD}, and ${country.rulingPlanets.join(', ')} shows ${finalScore}% suitability for ${country.nameEn}.`;
 
   const remedyNe = country.element === 'fire'
     ? 'मंगलबार हनुमान चालिसा पाठ गर्ने र सूर्यलाई जल अर्पण गर्ने।'

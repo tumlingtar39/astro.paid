@@ -9,7 +9,12 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { db, ensureFirebaseAuth } from './firebase';
+import {
+  db,
+  ensureFirebaseAuth,
+  canAttemptFirestoreRequest,
+  withFirestoreTimeout,
+} from './firebase';
 import { LicenseRecord, DeviceAuthorizationResult, DevicePaymentRequest } from '../types';
 import {
   getDeviceMetadata,
@@ -736,13 +741,16 @@ export async function verifyOrActivateLicense(
   // 1. Strict Cloud Anti-Theft Lock Pre-Check across devices
   let cloudRecord: LicenseRecord | null = null;
   let lockedDoc: any = null;
-  if (db && navigator.onLine) {
+  if (db && canAttemptFirestoreRequest()) {
     try {
       await ensureFirebaseAuth();
-      const [snapLic, snapLock] = await Promise.all([
-        getDoc(doc(db, 'licenses', licenseKey)),
-        getDoc(doc(db, 'locked_devices', licenseKey)),
-      ]);
+      const [snapLic, snapLock] = await withFirestoreTimeout(
+        Promise.all([
+          getDoc(doc(db, 'licenses', licenseKey)),
+          getDoc(doc(db, 'locked_devices', licenseKey)),
+        ]),
+        4500
+      );
       if (snapLic.exists()) {
         cloudRecord = snapLic.data() as LicenseRecord;
       }
@@ -1144,11 +1152,11 @@ export async function getLicenseDetails(licenseKeyInput: string): Promise<Licens
 
   const isOnline = typeof navigator === 'undefined' || navigator.onLine;
 
-  // Try Firestore first (only when online)
-  if (db && isOnline) {
+  // Try Firestore first (only when online and reachable)
+  if (db && canAttemptFirestoreRequest()) {
     try {
       await ensureFirebaseAuth();
-      const snap = await getDoc(doc(db, 'licenses', licenseKey));
+      const snap = await withFirestoreTimeout(getDoc(doc(db, 'licenses', licenseKey)), 4500);
       if (snap.exists()) {
         const lic = snap.data() as LicenseRecord;
         const localMap = getLocalLicensesMap();
@@ -1231,15 +1239,15 @@ export async function getAllDeviceLicenses(explicitDeviceId?: string): Promise<L
       }
     }
 
-    // 3. Query Firestore filtered strictly by this deviceId when online (avoids scanning entire collection or stalling offline)
-    if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
+    // 3. Query Firestore filtered strictly by this deviceId when online and reachable
+    if (db && canAttemptFirestoreRequest()) {
       try {
         await ensureFirebaseAuth();
         const q = query(
           collection(db, 'licenses'),
           where('authorizedDeviceId', '==', currentDeviceId)
         );
-        const snapshot = await getDocs(q);
+        const snapshot = await withFirestoreTimeout(getDocs(q), 4500);
         snapshot.forEach((snap) => {
           const lic = snap.data() as LicenseRecord;
           if (
@@ -1305,12 +1313,12 @@ export async function adminFetchAllLicenses(): Promise<LicenseRecord[]> {
   const purgedKeys = getPurgedKeysSet();
   const combinedMap = new Map<string, LicenseRecord>();
 
-  // 1. Fetch from Firestore if available and online
-  if (db && (typeof navigator === 'undefined' || navigator.onLine)) {
+  // 1. Fetch from Firestore if available, online, and reachable
+  if (db && canAttemptFirestoreRequest()) {
     try {
       await ensureFirebaseAuth();
       const q = query(collection(db, 'licenses'));
-      const snapshot = await getDocs(q);
+      const snapshot = await withFirestoreTimeout(getDocs(q), 4500);
       snapshot.forEach((snap) => {
         const lic = snap.data() as LicenseRecord;
         if (lic && lic.licenseKey) {

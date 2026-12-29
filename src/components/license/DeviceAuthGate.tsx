@@ -1,36 +1,24 @@
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
   ShieldCheck,
-  ShieldAlert,
   Loader2,
   Sparkles,
-  Smartphone,
-  Lock,
-  Compass,
   KeyRound,
   User,
   AlertTriangle,
-  Calendar,
-  Clock,
-  Zap,
   Crown,
-  Award,
   X,
   Check,
   ExternalLink,
-  Gift,
   PhoneCall,
   ArrowRight,
-  ChevronDown
 } from 'lucide-react';
 import { DeviceAuthorizationResult, Language, LicenseRecord } from '../../types';
 import {
   extractLicenseKeyFromUrl,
   getStoredLicenseKey,
   setStoredLicenseKey,
-  clearStoredLicenseKey,
   getOrCreateDeviceId,
-  getStoredLicenseKeysList,
   getLicenseExpiryInfo,
   isSecretMasterKey,
 } from '../../lib/deviceSecurity';

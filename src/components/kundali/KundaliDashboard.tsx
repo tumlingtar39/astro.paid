@@ -1,14 +1,8 @@
 import React, { useState } from 'react';
 import { KundaliResult, KundaliInput, Language } from '../../types';
 import { KundaliChartNorth } from './KundaliChartNorth';
-import { KundaliChartSouth } from './KundaliChartSouth';
 import { PlanetaryPositionsTable } from './PlanetaryPositionsTable';
 import {
-  HouseDetailsSection,
-  PanchangaSection,
-  DivisionalChartsSection,
-  YogasSection,
-  GrahaBalaSection,
   PhaladeshSection,
   CalculationAuditModal,
 } from './KundaliDashboardPanels';
@@ -21,21 +15,15 @@ import {
   RefreshCw,
   Printer,
   ShieldCheck,
-  Layers,
-  Compass,
-  Home,
   Calendar,
-  Clock,
   BookOpen,
-  Activity,
-  Globe,
-  Share2,
   FileText,
   Bookmark,
   BookmarkCheck,
   CheckCircle2,
   AlertCircle,
-  Crown
+  Crown,
+  Pencil
 } from 'lucide-react';
 
 interface KundaliDashboardProps {
@@ -44,6 +32,7 @@ interface KundaliDashboardProps {
   lang: Language;
   onLanguageToggle: () => void;
   onNewCalculation: () => void;
+  onEditDetails?: () => void;
   isSaved?: boolean;
   isSaving?: boolean;
   onSaveKundali?: () => void;
@@ -56,6 +45,7 @@ export const KundaliDashboard: React.FC<KundaliDashboardProps> = ({
   lang,
   onLanguageToggle,
   onNewCalculation,
+  onEditDetails,
   isSaved = false,
   isSaving = false,
   onSaveKundali,
@@ -63,9 +53,8 @@ export const KundaliDashboard: React.FC<KundaliDashboardProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'cheena' | 'yearly' | 'phaladesh'>('cheena');
 
-  const [chartStyle, setChartStyle] = useState<'north' | 'south'>('north');
   const [showAuditModal, setShowAuditModal] = useState(false);
-  const { isSubscribed, hasAccessToFullKundali, currentPlan, openSubscriptionModal } = useSubscription();
+  const { hasAccessToFullKundali, openSubscriptionModal } = useSubscription();
 
   const handlePrint = () => {
     if (!hasAccessToFullKundali) {
@@ -198,10 +187,21 @@ export const KundaliDashboard: React.FC<KundaliDashboardProps> = ({
               <span>{lang === 'ne' ? 'प्रिन्ट / PDF' : 'Print / PDF'}</span>
             </button>
 
+            {onEditDetails && (
+              <button
+                type="button"
+                onClick={onEditDetails}
+                className="bg-amber-800/90 hover:bg-amber-700 text-amber-100 border border-amber-500/80 px-3 py-2 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-amber-300" />
+                <span>{lang === 'ne' ? 'सच्याउनुहोस्' : 'Edit'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onNewCalculation}
-              className="bg-amber-500 hover:bg-amber-400 text-amber-950 font-serif font-bold px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shadow-md"
+              className="bg-amber-500 hover:bg-amber-400 text-amber-950 font-serif font-bold px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shadow-md cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 text-amber-950" />
               <span>{lang === 'ne' ? 'नयाँ कुण्डली' : 'New Kundali'}</span>

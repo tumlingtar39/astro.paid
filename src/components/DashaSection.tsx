@@ -6,7 +6,6 @@ import { DashaDashboard } from './kundali/DashaDashboard';
 import {
   Clock,
   Sparkles,
-  Layers,
   Calculator,
   UserCheck,
   Calendar,
@@ -16,8 +15,7 @@ import {
   Cloud,
   RefreshCw,
   Printer,
-  ArrowRight,
-  Compass
+  Pencil
 } from 'lucide-react';
 import {
   saveKundaliToCloud,
@@ -50,12 +48,15 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
   onKundaliChange,
   onNavigateToKundali,
 }) => {
-  const { currentUser, isAdmin } = useAuth();
+  const { currentUser } = useAuth();
   const [currentInput, setCurrentInput] = useState<KundaliInput | null>(activeInput || null);
   const [currentResult, setCurrentResult] = useState<KundaliResult | null>(activeKundali || null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingInput, setEditingInput] = useState<KundaliInput | null>(null);
 
   // Sync with props
   useEffect(() => {
@@ -135,12 +136,15 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
         sessionStorage.setItem('active_kundali', JSON.stringify({ input, result }));
       } catch (_) {}
 
-      // Save locally & cloud
-      const newId = `kundali_${Date.now()}`;
-      const record: SavedProfile = { id: newId, timestamp: Date.now(), input, result };
+      // Save locally & cloud (update existing key in place when editing)
+      const targetId = editingId || `kundali_${Date.now()}`;
+      const record: SavedProfile = { id: targetId, timestamp: Date.now(), input, result };
       try {
-        localStorage.setItem(newId, JSON.stringify(record));
+        localStorage.setItem(targetId, JSON.stringify(record));
       } catch (_) {}
+      setIsEditing(false);
+      setEditingId(null);
+      setEditingInput(null);
       saveKundaliToCloud(input, result, currentUser?.uid).catch(() => {});
       loadSavedProfiles();
     } catch (err) {
@@ -150,7 +154,33 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
     }
   };
 
+  const handleStartEditCurrent = () => {
+    if (!currentInput) return;
+    const match = savedProfiles.find(
+      (p) => p.input.name === currentInput.name && p.input.birthDate === currentInput.birthDate
+    );
+    setEditingId(match?.id || null);
+    setEditingInput(currentInput);
+    setIsEditing(true);
+  };
+
+  const handleStartEditSaved = (profile: SavedProfile, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingId(profile.id);
+    setEditingInput(profile.input);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
+  };
+
   const handleLoadSaved = (profile: SavedProfile) => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
     setCurrentInput(profile.input);
     setCurrentResult(profile.result);
     if (onKundaliChange) {
@@ -173,6 +203,9 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
   };
 
   const handleNewCalculation = () => {
+    setIsEditing(false);
+    setEditingId(null);
+    setEditingInput(null);
     setCurrentInput(null);
     setCurrentResult(null);
     if (onKundaliChange) {
@@ -207,8 +240,16 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
               </button>
             )}
 
-            {currentResult && currentInput && (
+            {currentResult && currentInput && !isEditing && (
               <>
+                <button
+                  type="button"
+                  onClick={handleStartEditCurrent}
+                  className="px-3.5 py-2 bg-amber-800/90 hover:bg-amber-700 text-amber-100 text-xs font-bold rounded-xl border border-amber-500/80 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{lang === 'ne' ? 'विवरण सच्याउनुहोस्' : 'Edit Details'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleNewCalculation}
@@ -231,7 +272,7 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
         </div>
       </div>
 
-      {currentResult && currentInput ? (
+      {currentResult && currentInput && !isEditing ? (
         <div className="space-y-6">
           {/* Person Summary Banner */}
           <div className="bg-amber-950/60 border border-amber-800/60 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
@@ -295,11 +336,26 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 space-y-4">
             <div className="p-3 bg-amber-900/30 border border-amber-800/50 rounded-xl text-xs text-amber-200">
-              {lang === 'ne'
-                ? 'दशा (विंशोत्तरी, त्रिभागी र योगिनी) गणना गर्न कृपया तल आफ्नो जन्म विवरण भर्नुहोस् वा दायाँबाट सुरक्षित प्रोफाइल छनोट गर्नुहोस्।'
-                : 'Please fill in birth details below or pick a saved profile from the right to calculate your Dasha periods.'}
+              {isEditing && editingInput
+                ? (lang === 'ne'
+                    ? `"${editingInput.name}" को जन्म विवरण सच्याउनुहोस् र अपडेट गर्नुहोस्।`
+                    : `Editing birth details for "${editingInput.name}".`)
+                : (lang === 'ne'
+                    ? 'दशा (विंशोत्तरी, त्रिभागी र योगिनी) गणना गर्न कृपया तल आफ्नो जन्म विवरण भर्नुहोस् वा दायाँबाट सुरक्षित प्रोफाइल छनोट गर्नुहोस्।'
+                    : 'Please fill in birth details below or pick a saved profile from the right to calculate your Dasha periods.')}
             </div>
-            <BirthDetailsForm lang={lang} onSubmit={handleCalculate} isCalculating={isCalculating} />
+            <BirthDetailsForm
+              lang={lang}
+              onSubmit={handleCalculate}
+              initialValues={isEditing ? (editingInput || currentInput || undefined) : undefined}
+              submitButtonText={
+                isEditing
+                  ? (lang === 'ne' ? 'अपडेट गरी दशा हेर्नुहोस्' : 'Update Dasha')
+                  : undefined
+              }
+              onCancel={isEditing ? handleCancelEdit : undefined}
+              isCalculating={isCalculating}
+            />
           </div>
 
           {/* Saved Profiles Side Panel */}
@@ -357,14 +413,24 @@ export const DashaSection: React.FC<DashaSectionProps> = ({
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteSaved(item.id, e)}
-                      className="p-1.5 text-amber-500/60 hover:text-red-400 hover:bg-amber-950 rounded-lg transition-colors cursor-pointer"
-                      title="हटाउनुहोस् (Delete)"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => handleStartEditSaved(item, e)}
+                        className="p-1.5 text-amber-400/80 hover:text-amber-100 hover:bg-amber-950 rounded-lg transition-colors cursor-pointer"
+                        title={lang === 'ne' ? 'सच्याउनुहोस् (Edit)' : 'Edit'}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteSaved(item.id, e)}
+                        className="p-1.5 text-amber-500/60 hover:text-red-400 hover:bg-amber-950 rounded-lg transition-colors cursor-pointer"
+                        title="हटाउनुहोस् (Delete)"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

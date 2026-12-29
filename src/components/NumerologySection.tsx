@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { NumerologyResult, Language } from '../types';
-import { BookOpen, Sparkles, Star, TrendingUp, RefreshCw, ShieldCheck } from 'lucide-react';
+import { BookOpen, Sparkles, Star, TrendingUp, RefreshCw, ShieldCheck, Calendar, ArrowRightLeft } from 'lucide-react';
+import {
+  convertADToBS,
+  convertBSToAD,
+  formatADDate,
+  formatBSDate,
+  getDaysInBSMonth,
+  getWeekdayInfo,
+  NEPALI_MONTHS_EN,
+  NEPALI_MONTHS_NE,
+} from '../utils/nepaliCalendar';
 
 interface NumerologySectionProps {
   lang: Language;
@@ -95,30 +105,94 @@ const computeClientNumerology = (fullName: string, birthDate: string, language: 
   };
 };
 
+const DEFAULT_AD_DATE = '1998-07-21';
+
 export const NumerologySection: React.FC<NumerologySectionProps> = ({ lang }) => {
+  const initialBS = useMemo(() => convertADToBS(1998, 7, 21), []);
+
   const [fullName, setFullName] = useState('');
-  const [birthDate, setBirthDate] = useState('1998-07-21');
-  const [result, setResult] = useState<NumerologyResult | null>(() => computeClientNumerology('', '1998-07-21', lang));
+  const [dateMode, setDateMode] = useState<'BS' | 'AD'>('BS');
+  const [birthDate, setBirthDate] = useState(DEFAULT_AD_DATE);
+  const [bsYear, setBsYear] = useState<number>(initialBS.year);
+  const [bsMonth, setBsMonth] = useState<number>(initialBS.month);
+  const [bsDay, setBsDay] = useState<number>(initialBS.day);
+  const [result, setResult] = useState<NumerologyResult | null>(() =>
+    computeClientNumerology('', DEFAULT_AD_DATE, lang)
+  );
   const [isLoading, setIsLoading] = useState(false);
+
+  const bsYearOptions = useMemo(() => {
+    const years: number[] = [];
+    for (let y = 2090; y >= 1975; y--) years.push(y);
+    return years;
+  }, []);
+
+  const daysInBSMonth = useMemo(() => getDaysInBSMonth(bsYear, bsMonth), [bsYear, bsMonth]);
+  const bsDayOptions = useMemo(
+    () => Array.from({ length: daysInBSMonth }, (_, idx) => idx + 1),
+    [daysInBSMonth]
+  );
+
+  const adParts = birthDate.split('-').map(Number);
+  const currentADObj = {
+    year: adParts[0] || 1998,
+    month: adParts[1] || 7,
+    day: adParts[2] || 21,
+  };
+  const currentBSObj = { year: bsYear, month: bsMonth, day: bsDay };
+  const weekday = getWeekdayInfo(currentADObj.year, currentADObj.month, currentADObj.day);
+
+  const latestDateRef = useRef<string>(DEFAULT_AD_DATE);
+
+  const handleBSDateChange = (newYear: number, newMonth: number, newDay: number) => {
+    const maxDays = getDaysInBSMonth(newYear, newMonth);
+    const validDay = Math.min(newDay, maxDays);
+    setBsYear(newYear);
+    setBsMonth(newMonth);
+    setBsDay(validDay);
+
+    const adRes = convertBSToAD(newYear, newMonth, validDay);
+    const adStr = formatADDate(adRes);
+    latestDateRef.current = adStr;
+    setBirthDate(adStr);
+    setResult(computeClientNumerology(fullName, adStr, lang));
+  };
+
+  const handleADDateChange = (adStr: string) => {
+    latestDateRef.current = adStr;
+    setBirthDate(adStr);
+    if (!adStr) return;
+    const parts = adStr.split('-').map(Number);
+    if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+      const bsRes = convertADToBS(parts[0], parts[1], parts[2]);
+      setBsYear(bsRes.year);
+      setBsMonth(bsRes.month);
+      setBsDay(bsRes.day);
+      setResult(computeClientNumerology(fullName, adStr, lang));
+    }
+  };
 
   const handleCalculate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!birthDate) return;
 
     setIsLoading(true);
+    const requestedDate = birthDate;
+    const requestedName = fullName;
+    latestDateRef.current = requestedDate;
     // Calculate instantly locally
-    const clientRes = computeClientNumerology(fullName, birthDate, lang);
+    const clientRes = computeClientNumerology(requestedName, requestedDate, lang);
     setResult(clientRes);
 
     try {
       const res = await fetch('/api/numerology', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, birthDate, language: lang })
+        body: JSON.stringify({ fullName: requestedName, birthDate: requestedDate, language: lang })
       });
       if (res.ok) {
         const data = await res.json();
-        if (data && data.mulank) {
+        if (data && data.mulank && requestedDate === latestDateRef.current) {
           setResult(data);
         }
       }
@@ -168,17 +242,124 @@ export const NumerologySection: React.FC<NumerologySectionProps> = ({ lang }) =>
               </span>
             </div>
 
-            <div>
-              <label className="block font-semibold text-amber-300 mb-1">
-                {lang === 'ne' ? 'जन्ममिति (Date of Birth):' : 'Date of Birth:'}
-              </label>
-              <input
-                type="date"
-                required
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-amber-900/40 border border-amber-700/60 rounded-xl px-3 py-2 text-amber-100 focus:outline-none focus:border-amber-500"
-              />
+            <div className="bg-amber-900/30 border border-amber-700/60 rounded-2xl p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-800/60 pb-2.5">
+                <label className="font-semibold text-amber-200 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{lang === 'ne' ? 'जन्ममिति (BS / AD):' : 'Date of Birth (BS / AD):'}</span>
+                </label>
+
+                <div className="inline-flex rounded-xl bg-amber-950/90 p-0.5 border border-amber-700">
+                  <button
+                    type="button"
+                    onClick={() => setDateMode('BS')}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      dateMode === 'BS'
+                        ? 'bg-amber-500 text-amber-950 shadow'
+                        : 'text-amber-300 hover:text-amber-100'
+                    }`}
+                  >
+                    🇳🇵 वि.सं. (BS)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDateMode('AD')}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      dateMode === 'AD'
+                        ? 'bg-amber-500 text-amber-950 shadow'
+                        : 'text-amber-300 hover:text-amber-100'
+                    }`}
+                  >
+                    📆 ई.सं. (AD)
+                  </button>
+                </div>
+              </div>
+
+              {dateMode === 'BS' ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[10px] font-semibold text-amber-300 block mb-1">
+                      {lang === 'ne' ? 'वर्ष (BS)' : 'Year (BS)'}
+                    </label>
+                    <select
+                      aria-label={lang === 'ne' ? 'जन्म वर्ष (BS)' : 'Birth Year (BS)'}
+                      value={bsYear}
+                      onChange={(e) => handleBSDateChange(Number(e.target.value), bsMonth, bsDay)}
+                      className="w-full bg-amber-950 border border-amber-600/80 rounded-xl px-2 py-2 text-xs text-amber-100 focus:outline-none focus:border-amber-400 font-semibold"
+                    >
+                      {bsYearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-semibold text-amber-300 block mb-1">
+                      {lang === 'ne' ? 'महिना (BS)' : 'Month (BS)'}
+                    </label>
+                    <select
+                      aria-label={lang === 'ne' ? 'जन्म महिना (BS)' : 'Birth Month (BS)'}
+                      value={bsMonth}
+                      onChange={(e) => handleBSDateChange(bsYear, Number(e.target.value), bsDay)}
+                      className="w-full bg-amber-950 border border-amber-600/80 rounded-xl px-2 py-2 text-xs text-amber-100 focus:outline-none focus:border-amber-400 font-semibold"
+                    >
+                      {NEPALI_MONTHS_NE.map((mName, idx) => (
+                        <option key={idx + 1} value={idx + 1}>
+                          {idx + 1}. {lang === 'ne' ? mName : NEPALI_MONTHS_EN[idx]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-semibold text-amber-300 block mb-1">
+                      {lang === 'ne' ? 'गते (BS)' : 'Day (BS)'}
+                    </label>
+                    <select
+                      aria-label={lang === 'ne' ? 'जन्म गते (BS)' : 'Birth Day (BS)'}
+                      value={bsDay}
+                      onChange={(e) => handleBSDateChange(bsYear, bsMonth, Number(e.target.value))}
+                      className="w-full bg-amber-950 border border-amber-600/80 rounded-xl px-2 py-2 text-xs text-amber-100 focus:outline-none focus:border-amber-400 font-semibold"
+                    >
+                      {bsDayOptions.map((d) => (
+                        <option key={d} value={d}>
+                          {lang === 'ne' ? `${d} गते` : d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="text-[10px] font-semibold text-amber-300 block mb-1">
+                    {lang === 'ne' ? 'ईस्वी संवत् (AD) जन्ममिति:' : 'Gregorian (AD) Birth Date:'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min="1918-04-13"
+                    max="2034-04-13"
+                    value={birthDate}
+                    onChange={(e) => handleADDateChange(e.target.value)}
+                    className="w-full bg-amber-950 border border-amber-600/80 rounded-xl px-3 py-2 text-xs text-amber-100 focus:outline-none focus:border-amber-400 font-semibold"
+                  />
+                </div>
+              )}
+
+              {/* Live Converted BS <-> AD Date Preview */}
+              <div className="bg-amber-950/90 border border-amber-600/40 rounded-xl px-3 py-2 flex items-start gap-2 text-[11px] text-amber-200">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-semibold text-amber-200">{formatBSDate(currentBSObj)}</span>
+                  <span className="text-amber-400 font-bold">⇄</span>
+                  <span className="font-mono font-semibold text-white">{birthDate} AD</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-800/70 text-amber-100 font-medium">
+                    {lang === 'ne' ? weekday.varaNe : weekday.varaEn}
+                  </span>
+                </div>
+              </div>
             </div>
 
             <button
@@ -262,13 +443,13 @@ export const NumerologySection: React.FC<NumerologySectionProps> = ({ lang }) =>
                 <p className="text-amber-100/90 leading-relaxed">{result.yearPrediction}</p>
               </div>
 
-              <div className="bg-amber-950/40 p-2.5 rounded-xl border border-amber-800/40 flex items-center justify-between text-[11px] text-amber-300/80">
+              <div className="bg-amber-950/40 p-2.5 rounded-xl border border-amber-800/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-300/80">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
                   <span>वैदिक चाल्डियन एवं पाइथागोरस अंक विज्ञान</span>
                 </span>
-                <span className="font-mono text-amber-400">
-                  {birthDate}
+                <span className="font-mono text-amber-300 text-right">
+                  {formatBSDate(currentBSObj)} • {birthDate} AD
                 </span>
               </div>
             </div>

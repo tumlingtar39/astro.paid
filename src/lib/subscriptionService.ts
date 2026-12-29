@@ -231,17 +231,24 @@ export function saveSubscription(sub: UserSubscription): void {
       window.dispatchEvent(new CustomEvent('jyotish_subscription_updated', { detail: sub }));
     } catch (_) {}
 
-    // Also sync to cloud firestore in background (lazy-loaded so startup stays instant)
+    // Also sync to cloud firestore in background (lazy-loaded & reachability-guarded so startup stays instant)
     if (sub.customerPhone) {
       const cleanPhone = sub.customerPhone.replace(/\D/g, '');
       if (cleanPhone.length >= 8) {
         Promise.all([import('firebase/firestore'), import('./firebase')])
-          .then(([{ doc, setDoc }, { db }]) => {
-            if (!db) return;
-            return setDoc(doc(db, 'subscriptions', cleanPhone), {
-              ...sub,
-              updatedAt: Date.now()
-            }, { merge: true });
+          .then(([{ doc, setDoc }, { db, canAttemptFirestoreRequest, withFirestoreTimeout }]) => {
+            if (!db || !canAttemptFirestoreRequest()) return;
+            return withFirestoreTimeout(
+              setDoc(
+                doc(db, 'subscriptions', cleanPhone),
+                {
+                  ...sub,
+                  updatedAt: Date.now(),
+                },
+                { merge: true }
+              ),
+              4500
+            );
           })
           .catch(() => {});
       }

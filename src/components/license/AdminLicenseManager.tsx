@@ -9,7 +9,6 @@ import {
   Check,
   Search,
   Trash2,
-  Lock,
   X,
   RefreshCw,
   Crown,
@@ -21,20 +20,15 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  CreditCard,
   User,
   Inbox,
-  Send,
   Phone,
   Download,
   Upload,
   Database,
-  FileJson,
-  Layers,
-  FileText,
 } from 'lucide-react';
 import { LicenseRecord, Language, DevicePaymentRequest } from '../../types';
-import { useAuth, SUPER_ADMIN_EMAIL } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext';
 import {
   adminFetchAllLicenses,
   adminCreateLicense,
@@ -57,8 +51,6 @@ import {
   exportLicensesAsTypeScriptCode,
   generateSignedLicenseKey,
   generateSecure8CharKey,
-  verifySignedLicenseKey,
-  verifySigned8CharKey,
 } from '../../lib/licenseService';
 
 interface Props {

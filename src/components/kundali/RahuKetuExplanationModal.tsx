@@ -2,6 +2,37 @@ import React from 'react';
 import { X, BookOpen, CheckCircle, HelpCircle, Layers, Sparkles, Scale, Info } from 'lucide-react';
 import { Language, RahuKetuVargaMode } from '../../types';
 
+export const RAHU_KETU_CONJUNCTION_NOTES: Record<string, { ne: string; en: string }> = {
+  D2: {
+    ne: 'नोट: होरा (D2) मा कर्कट र सिंह राशि मात्र हुन्छन्। राहु र केतु १८०° विपरीत (समान सम/विषम राशि र समान अंश) हुने हुँदा BPHS नियम अनुसार दुवै एउटै होरामा पर्दछन्।',
+    en: 'Note: Hora (D2) uses only Cancer and Leo. Since Rahu & Ketu share odd/even parity and identical degrees, BPHS places both in the same Hora.'
+  },
+  D16: {
+    ne: 'नोट: षोडशांश (D16) चर/स्थिर/द्विस्वभाव राशिमा आधारित हुन्छ। ६ राशि पर उही स्वभाव (६%३=०) र समान अंश हुने हुँदा BPHS नियम अनुसार राहु र केतु एउटै राशिमा पर्दछन्।',
+    en: 'Note: Shodashamsa (D16) groups signs as movable/fixed/dual. Since 6 mod 3 = 0 with identical degrees, BPHS places Rahu & Ketu in the same sign.'
+  },
+  D20: {
+    ne: 'नोट: विंशांश (D20) चर/स्थिर/द्विस्वभाव राशिमा आधारित हुन्छ। ६ राशि पर उही स्वभाव (६%३=०) र समान अंश हुने हुँदा BPHS नियम अनुसार राहु र केतु एउटै राशिमा पर्दछन्।',
+    en: 'Note: Vimsamsa (D20) groups signs as movable/fixed/dual. Since 6 mod 3 = 0 with identical degrees, BPHS places Rahu & Ketu in the same sign.'
+  },
+  D24: {
+    ne: 'नोट: सिद्धांश (D24) विषममा सिंह र सममा कर्कटबाट गनिन्छ। राहु र केतुको सम/विषम प्रकृति र अंश समान हुने हुँदा BPHS नियम अनुसार दुवै एउटै राशिमा पर्दछन्।',
+    en: 'Note: Siddhamsa (D24) counts from Leo (odd) or Cancer (even). Same parity and degrees place Rahu & Ketu in the same sign per BPHS.'
+  },
+  D30: {
+    ne: 'नोट: त्रिंशांश (D30) सम/विषम राशिको अंश सीमामा आधारित हुन्छ। राहु र केतुको सम/विषम राशि र अंश समान हुने हुँदा BPHS नियम अनुसार दुवै एउटै राशिमा पर्दछन्।',
+    en: 'Note: Trimsamsa (D30) depends on odd/even sign degree bounds. Same parity and degrees place Rahu & Ketu in the same sign per BPHS.'
+  },
+  D40: {
+    ne: 'नोट: खवेदांश (D40) विषममा मेष र सममा तुलाबाट गनिन्छ। राहु र केतुको सम/विषम प्रकृति र अंश समान हुने हुँदा BPHS नियम अनुसार दुवै एउटै राशिमा पर्दछन्।',
+    en: 'Note: Khavedamsa (D40) counts from Aries (odd) or Libra (even). Same parity and degrees place Rahu & Ketu in the same sign per BPHS.'
+  },
+  D45: {
+    ne: 'नोट: अक्षवेदांश (D45) चर/स्थिर/द्विस्वभाव राशिमा आधारित हुन्छ। ६ राशि पर उही स्वभाव (६%३=०) र समान अंश हुने हुँदा BPHS नियम अनुसार राहु र केतु एउटै राशिमा पर्दछन्।',
+    en: 'Note: Akshavedamsa (D45) groups signs as movable/fixed/dual. Since 6 mod 3 = 0 with identical degrees, BPHS places Rahu & Ketu in the same sign.'
+  },
+};
+
 interface RahuKetuExplanationModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -37,8 +68,8 @@ export const RahuKetuExplanationModal: React.FC<RahuKetuExplanationModalProps> =
             <div>
               <h3 className="font-serif font-bold text-amber-100 text-sm sm:text-base">
                 {isNepali
-                  ? 'D2, D20, D24, D30 मा राहु-केतु एकै ठाउँ किन?'
-                  : 'Why Rahu & Ketu Conjoin in D2, D20, D24, D30?'}
+                  ? 'D2, D16, D20, D24, D30, D40, D45 मा राहु-केतु एकै ठाउँ किन?'
+                  : 'Why Rahu & Ketu Conjoin in D2, D16, D20, D24, D30, D40, D45?'}
               </h3>
               <p className="text-[11px] text-amber-300/80">
                 {isNepali
@@ -67,8 +98,8 @@ export const RahuKetuExplanationModal: React.FC<RahuKetuExplanationModalProps> =
             </div>
             <p className="text-xs text-emerald-200/90 leading-normal">
               {isNepali
-                ? 'यो गणनामा कुनै गल्ती वा त्रुटि भएको होइन। महर्षि पराशरको «बृहत्पाराशर होराशास्त्र» (BPHS) को मूल गणितीय नियम अनुसार नै D2, D20, D24, D30 (र D40, D45) जस्ता सम-हार्मोनिक वर्ग कुण्डलीहरूमा राहु र केतु स्वाभाविक तथा अनिवार्य रूपमा एउटै राशि/भावमा पर्दछन्। विश्वप्रसिद्ध वैदिक सफ्टवेयर «Jagannatha Hora» (पं. पी.भी.आर. नरसिंह राव) मा पनि यही शास्त्रीय मानक प्रयोग गरिएको छ।'
-                : 'This is mathematically and traditionally 100% accurate per Maharshi Parashara\'s Brihat Parashara Hora Shastra (BPHS) and Jagannatha Hora software. In even-harmonic divisional charts, the parity and degree symmetry naturally places both nodes in the exact same divisional amsha.'}
+                ? 'यो गणनामा कुनै गल्ती वा त्रुटि भएको होइन। महर्षि पराशरको «बृहत्पाराशर होराशास्त्र» (BPHS) को मूल गणितीय नियम अनुसार नै D2, D16, D20, D24, D30, D40 र D45 जस्ता सम-हार्मोनिक वर्ग कुण्डलीहरूमा राहु र केतु स्वाभाविक तथा अनिवार्य रूपमा एउटै राशि/भावमा पर्दछन्। विश्वप्रसिद्ध वैदिक सफ्टवेयर «Jagannatha Hora» (पं. पी.भी.आर. नरसिंह राव) मा पनि यही शास्त्रीय मानक प्रयोग गरिएको छ।'
+                : 'This is mathematically and traditionally 100% accurate per Maharshi Parashara\'s Brihat Parashara Hora Shastra (BPHS) and Jagannatha Hora software. In these 7 divisional charts (D2, D16, D20, D24, D30, D40, D45), parity and degree symmetry naturally places both nodes in the exact same divisional sign.'}
             </p>
           </div>
 
@@ -115,12 +146,12 @@ export const RahuKetuExplanationModal: React.FC<RahuKetuExplanationModalProps> =
 
               <div className="p-2.5 bg-stone-900 rounded-xl border border-stone-800">
                 <span className="font-bold text-amber-300 block">
-                  {isNepali ? '• D20 - विंशांश कुण्डली (Vimsamsa):' : '• D20 - Vimsamsa Chart:'}
+                  {isNepali ? '• D16 (षोडशांश), D20 (विंशांश) र D45 (अक्षवेदांश):' : '• D16 (Shodashamsa), D20 (Vimsamsa) & D45 (Akshavedamsa):'}
                 </span>
                 <p className="text-stone-300 mt-1">
                   {isNepali
-                    ? 'चर राशिको ६ राशि पर चर नै पर्छ, स्थिरको पर स्थिर र द्विस्वभावको पर द्विस्वभाव पर्छ (किनकि ६ % ३ = ०)। दुवैको स्वभाव समान र अंश समान भएकाले विंशांश गणना सूत्र अनुसार प्रस्थान बिन्दु र भाग संख्या समान भई दुवै एउटै राशिमा पर्दछन्।'
-                    : 'Divisions are counted based on Movable, Fixed, and Dual signs. Since 6 mod 3 = 0, both nodes always fall into the same sign category and identical amsha index.'}
+                    ? 'यी तीनै वर्ग चर/स्थिर/द्विस्वभाव राशिमा आधारित हुन्छन्। चर राशिको ६ राशि पर चर नै, स्थिरको पर स्थिर र द्विस्वभावको पर द्विस्वभाव पर्छ (किनकि ६ % ३ = ०)। दुवैको स्वभाव र अंश समान भएकाले प्रस्थान बिन्दु र भाग संख्या एउटै भई राहु र केतु सधैं एउटै राशिमा पर्दछन्।'
+                    : 'All three count from Movable, Fixed, and Dual sign groups. Since 6 mod 3 = 0, both nodes always share the exact same category and identical degree division.'}
                 </p>
               </div>
 
@@ -137,12 +168,12 @@ export const RahuKetuExplanationModal: React.FC<RahuKetuExplanationModalProps> =
 
               <div className="p-2.5 bg-stone-900 rounded-xl border border-stone-800">
                 <span className="font-bold text-amber-300 block">
-                  {isNepali ? '• D30 - त्रिंशांश कुण्डली (Trimsamsa):' : '• D30 - Trimsamsa Chart:'}
+                  {isNepali ? '• D30 (त्रिंशांश) र D40 (खवेदांश):' : '• D30 (Trimsamsa) & D40 (Khavedamsa):'}
                 </span>
                 <p className="text-stone-300 mt-1">
                   {isNepali
-                    ? 'त्रिंशांश ५ ग्रहहरूको अंश सीमा (५°, ५°, ८°, ७°, ५°) मा आधारित हुन्छ। यहाँ पनि सम/विषम राशि र अंश एउटै हुने भएकाले राहु र केतु सधैं एउटै राशि र भावमा पर्दछन्।'
-                    : 'Governed by degrees of Mars, Saturn, Jupiter, Mercury, Venus based on odd/even signs. Parity and degree match produces the same sign.'}
+                    ? 'D30 पाँच ग्रहहरूको विषम/सम अंश सीमा (५°, ५°, ८°, ७°, ५° तथा ५°, ७°, ८°, ५°, ५°) मा आधारित हुन्छ भने D40 विषममा मेषबाट र सममा तुलाबाट गनिन्छ। दुवैमा सम/विषम राशि र अंश एउटै हुने भएकाले राहु र केतु सधैं एउटै राशि र भावमा पर्दछन्।'
+                    : 'D30 uses odd/even planetary bounds (5°, 5°, 8°, 7°, 5° and 5°, 7°, 8°, 5°, 5°) and D40 starts from Aries/Libra by odd/even parity. Same parity and degree produces the exact same sign.'}
                 </p>
               </div>
 
@@ -187,8 +218,8 @@ export const RahuKetuExplanationModal: React.FC<RahuKetuExplanationModalProps> =
                   </div>
                   <p className="text-[11px] text-stone-400 mt-1">
                     {isNepali
-                      ? 'BPHS र जगन्नाथ होरा मानक (D2, D20, D24, D30 मा एकै ठाउँ)'
-                      : 'Pure BPHS math (conjoins in D2, D20, D24, D30)'}
+                      ? 'BPHS र जगन्नाथ होरा मानक (D2, D16, D20, D24, D30, D40, D45 मा एकै ठाउँ)'
+                      : 'Pure BPHS math (conjoins in D2, D16, D20, D24, D30, D40, D45)'}
                   </p>
                 </div>
               </button>

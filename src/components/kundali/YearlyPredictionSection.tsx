@@ -285,7 +285,11 @@ export const YearlyPredictionSection: React.FC<YearlyPredictionSectionProps> = (
             />
           </div>
           <div className="text-[11px] text-amber-300/80 pt-1 border-t border-amber-800/40">
-            {lang === 'ne' ? 'कर्मक्षेत्र र भाग्यमा अनुकूल प्रभाव।' : 'Harmonious career and fortune alignments.'}
+            {prediction.gocharInfo
+              ? (lang === 'ne'
+                  ? `गुरु ${prediction.gocharInfo.jupiterSignNe} • शनि ${prediction.gocharInfo.saturnSignNe} • मुन्था ${prediction.gocharInfo.munthaSignNe}`
+                  : `Jupiter ${prediction.gocharInfo.jupiterSignEn} • Saturn ${prediction.gocharInfo.saturnSignEn} • Muntha ${prediction.gocharInfo.munthaSignEn}`)
+              : (lang === 'ne' ? prediction.overallRatingNe : prediction.overallRatingEn)}
           </div>
         </div>
 

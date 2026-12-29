@@ -1944,6 +1944,12 @@ const entryScriptPath = (process.argv[1] || '').replace(/\\/g, '/');
 const isDirectServerEntry = /(?:^|\/)server\.(?:ts|cts|mts|js|cjs|mjs)$/.test(entryScriptPath);
 
 if (!isServerlessRuntime && isDirectServerEntry) {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Server] Unhandled promise rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[Server] Uncaught exception:', err);
+  });
   startServer().catch((err) => {
     console.error('❌ Failed to start server:', err);
     process.exit(1);

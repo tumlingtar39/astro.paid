@@ -136,7 +136,6 @@ export default defineConfig(() => {
         'firebase/app',
         'firebase/auth',
         'firebase/firestore',
-        'motion/react',
       ],
     },
     build: {
@@ -176,9 +175,6 @@ export default defineConfig(() => {
             }
             if (id.includes('/astronomy-engine/')) {
               return 'ephemeris';
-            }
-            if (id.includes('/motion/') || id.includes('/framer-motion/')) {
-              return 'motion-ui';
             }
             if (id.includes('/lucide-react/')) {
               return 'icons-ui';

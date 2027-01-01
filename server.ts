@@ -279,28 +279,34 @@ app.post('/api/rashifal-ai', async (req, res) => {
 
     const dateNotice = targetDate ? `(Date: ${targetDate})` : `(Date: ${dayKey})`;
 
+    const refDate = targetDate ? new Date(targetDate) : new Date(dayKey);
+    const refAdYear = Number.isNaN(refDate.getTime()) ? new Date().getFullYear() : refDate.getFullYear();
+    const refAdMonth = Number.isNaN(refDate.getTime()) ? new Date().getMonth() + 1 : refDate.getMonth() + 1;
+    const approxBsYear = refAdYear + (refAdMonth >= 4 ? 57 : 56);
+    const bsYearNe = String(approxBsYear).replace(/\d/g, (d) => ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'][Number(d)]);
+
     const periodNamesNe: { [key: string]: string } = {
-      daily: `दैनिक (Today ${dateNotice})`,
-      weekly: 'साप्ताहिक (This Week)',
-      monthly: 'मासिक (This Month)',
-      yearly: 'वार्षिक (वर्ष २०८३)'
+      daily: `दैनिक (आज ${dateNotice})`,
+      weekly: `साप्ताहिक (सप्ताह संदर्भ ${dateNotice})`,
+      monthly: `मासिक (महिना संदर्भ ${dateNotice})`,
+      yearly: `वार्षिक (वि.सं. ${bsYearNe})`
     };
     const periodNamesEn: { [key: string]: string } = {
       daily: `Daily (Date ${dateNotice})`,
-      weekly: 'Weekly (This Week)',
-      monthly: 'Monthly (This Month)',
-      yearly: 'Yearly (Year 2083 BS)'
+      weekly: `Weekly (Week of ${dateNotice})`,
+      monthly: `Monthly (Month of ${dateNotice})`,
+      yearly: `Yearly (Year ${approxBsYear} BS)`
     };
 
     const periodTitle = language === 'en' ? (periodNamesEn[period] || 'Daily') : (periodNamesNe[period] || 'दैनिक');
 
     const detailInstruction = period === 'yearly'
-      ? 'Provide an EXTREMELY DETAILED, COMPREHENSIVE annual forecast for Year 2083 BS with quarter-by-quarter insights, major planetary transits (Jupiter, Saturn, Rahu-Ketu), deep career analysis, financial prospects, health guidelines, and spiritual remedies.'
+      ? `Provide an EXTREMELY DETAILED, COMPREHENSIVE annual forecast for Year ${approxBsYear} BS with quarter-by-quarter insights, major planetary transits (Jupiter, Saturn, Rahu-Ketu), deep career analysis, financial prospects, health guidelines, and spiritual remedies.`
       : period === 'monthly'
-      ? 'Provide a RICH, IN-DEPTH MONTHLY forecast detailing mid-month lunar transitions, prime opportunities, financial flow, personal relationships, and key caution dates.'
+      ? 'Provide a RICH, IN-DEPTH MONTHLY forecast detailing first-half and second-half lunar transitions, prime opportunities, financial flow, personal relationships, and key caution dates.'
       : period === 'weekly'
-      ? 'Provide a DETAILED WEEKLY horoscope covering weekday breakdown, peak days, professional strategies, and interpersonal dynamics.'
-      : 'Provide a concise, focused daily prediction for today.';
+      ? 'Provide a DETAILED WEEKLY horoscope covering weekday breakdown (early/mid/late week), peak days, caution days, professional strategies, and interpersonal dynamics.'
+      : 'Provide a concise, focused daily prediction for today covering morning, afternoon, and evening energy.';
 
     const prompt = language === 'en'
       ? `You are Youth Astrologer Pandit Shambhu Prasad Lamsal (Binay).

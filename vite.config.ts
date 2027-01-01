@@ -165,6 +165,7 @@ export default defineConfig(() => {
             if (id.includes('/src/data/rudriData')) return 'scripture-rudri';
             if (id.includes('/src/data/mandalChakraData')) return 'scripture-mandal';
             if (id.includes('/src/data/hinduDharmaVigyanaData')) return 'scripture-vigyana';
+            if (id.includes('/src/data/deviBhagavata')) return 'scripture-devi-bhagavata';
             if (id.includes('/src/data/karmaVidhiData')) return 'scripture-karma';
             if (!id.includes('node_modules')) return;
             if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {

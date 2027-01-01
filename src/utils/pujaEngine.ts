@@ -18,6 +18,7 @@ export type PujaSubMenu =
   | 'mandalChakra'
   | 'hinduVivahDarpan'
   | 'bhagavataMahapurana'
+  | 'deviBhagavata'
   | 'hinduDharmaVigyana';
 
 export type PanchagavyaUnit = 'masha' | 'ml' | 'spoon';
@@ -783,6 +784,13 @@ export async function loadBhagavataMahapuranaChapters(): Promise<AgnisthapanaCha
   });
 }
 
+export async function loadDeviBhagavataChapters(): Promise<AgnisthapanaChapter[]> {
+  return loadCachedChapters('deviBhagavata', async () => {
+    const mod = await import('../data/deviBhagavataData');
+    return mod.DEVI_BHAGAVATA_CHAPTERS;
+  });
+}
+
 export async function loadHinduDharmaVigyanaChapters(): Promise<AgnisthapanaChapter[]> {
   return loadCachedChapters('hinduDharmaVigyana', async () => {
     const mod = await import('../data/hinduDharmaVigyanaData');
@@ -820,6 +828,8 @@ export function loadPujaChapters(subMenu: PujaSubMenu): Promise<AgnisthapanaChap
       return loadHinduVivahDarpanChapters();
     case 'bhagavataMahapurana':
       return loadBhagavataMahapuranaChapters();
+    case 'deviBhagavata':
+      return loadDeviBhagavataChapters();
     case 'hinduDharmaVigyana':
       return loadHinduDharmaVigyanaChapters();
     case 'agnisthapana':
@@ -1004,6 +1014,19 @@ export function formatBhagavataMahapuranaText(chapters: AgnisthapanaChapter[]): 
   return lines.join('\n');
 }
 
+export function formatDeviBhagavataText(chapters: AgnisthapanaChapter[]): string {
+  const lines: string[] = [
+    'श्रीमद्देवीभागवत महापुराण — कथासार, संस्कृत + नेपाली',
+  ];
+  for (const chapter of chapters) {
+    lines.push('', `=== ${chapter.title} ===`);
+    for (const block of chapter.blocks) {
+      lines.push(block.text);
+    }
+  }
+  return lines.join('\n');
+}
+
 export function formatHinduDharmaVigyanaText(chapters: AgnisthapanaChapter[]): string {
   const lines: string[] = [
     '«क्यों?» — हिन्दू धर्मका मान्यता एवं जिज्ञासाहरूको विज्ञानसम्मत उत्तर (नेपाली अनुवाद एवं ५५ प्रश्नोत्तर सहित)',
@@ -1079,6 +1102,10 @@ export async function buildFullHinduVivahDarpanText(): Promise<string> {
 
 export async function buildFullBhagavataMahapuranaText(): Promise<string> {
   return formatBhagavataMahapuranaText(await loadBhagavataMahapuranaChapters());
+}
+
+export async function buildFullDeviBhagavataText(): Promise<string> {
+  return formatDeviBhagavataText(await loadDeviBhagavataChapters());
 }
 
 export async function buildFullHinduDharmaVigyanaText(): Promise<string> {

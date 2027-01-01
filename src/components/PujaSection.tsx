@@ -63,6 +63,7 @@ import {
 } from '../utils/pujaEngine';
 import { recordOpenedPujaMenu } from '../utils/tabPrefetch';
 import { MandalChakraDiagramForChapter } from './MandalChakraDiagrams';
+import { useBackButtonHandler } from '../utils/backNavigation';
 
 interface PujaSectionProps {
   lang: Language;
@@ -1509,6 +1510,25 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  useBackButtonHandler(
+    Boolean(isVisible && activeSubMenu !== null),
+    () => closeSubMenu(),
+    20,
+    `puja-reader-${scope}-${activeSubMenu ?? 'none'}`
+  );
+  useBackButtonHandler(
+    Boolean(isVisible && activeSubMenu !== null && showToolsPanel),
+    () => setShowToolsPanel(false),
+    30,
+    `puja-tools-${scope}`
+  );
+  useBackButtonHandler(
+    Boolean(isVisible && activeSubMenu !== null && showTocDrawer),
+    () => setShowTocDrawer(false),
+    40,
+    `puja-toc-${scope}`
+  );
 
   const handleCopyFullText = async () => {
     if (!activeSubMenu) return;

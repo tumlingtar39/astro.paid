@@ -9,6 +9,7 @@ import { MobileDashboardGrid } from './dashboard/MobileDashboardGrid';
 import { prefetchTab, prefetchModal, recordOpenedModal } from '../utils/tabPrefetch';
 import { PWAInstallButton } from './common/PwaOfflineWidgets';
 import type { PujaSubMenu } from '../utils/pujaEngine';
+import { useBackButtonHandler } from '../utils/backNavigation';
 
 interface NavbarProps {
   activeTab: string;
@@ -29,6 +30,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  useBackButtonHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 50, 'navbar-mobile-menu');
+  useBackButtonHandler(showInfoModal, () => setShowInfoModal(false), 60, 'navbar-info-modal');
   const { openAuthModal } = useAuth();
   const {
     isSubscribed,

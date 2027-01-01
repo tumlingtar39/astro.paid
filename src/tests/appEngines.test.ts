@@ -61,6 +61,7 @@ import {
   convertTimeBetweenZones,
   formatTimeDiffFromNst,
   getAstronomicalPanchang,
+  getLiveDailyRashifal,
   NEPAL_STD_TZ_HOURS,
   PANCHANG_77_DISTRICTS,
   PANCHANG_INTERNATIONAL_LOCATIONS,
@@ -213,8 +214,21 @@ describe('Gotrawali Database & Search Logic', () => {
 
   it('filters cleanly by lineage group', () => {
     const bhriguResults = searchGotrawali('', 'bhrigu');
-    expect(bhriguResults.length).toBeGreaterThanOrEqual(3);
+    expect(bhriguResults.length).toBeGreaterThanOrEqual(4);
     expect(bhriguResults.every((r) => r.entry.lineageGroup === 'bhrigu')).toBe(true);
+  });
+
+  it('includes newly added Gotras and surnames in both Nepali and English searches', () => {
+    expect(getGotraById('kautsa')).toBeDefined();
+    expect(getGotraById('krishnatreya')).toBeDefined();
+    expect(getGotraById('bhrigu')).toBeDefined();
+    expect(getGotraById('angiras')).toBeDefined();
+    expect(GOTRAWALI_DATA.length).toBeGreaterThanOrEqual(29);
+
+    expect(searchGotrawali('संग्रौला').some((r) => r.entry.gotra === 'भारद्वाज')).toBe(true);
+    expect(searchGotrawali('ढुङ्गाना').some((r) => r.entry.gotra === 'कौशिक')).toBe(true);
+    expect(searchGotrawali('खरेल').some((r) => r.entry.gotra === 'वशिष्ठ')).toBe(true);
+    expect(searchGotrawali('katuwal').some((r) => r.entry.gotra === 'शाण्डिल्य' || r.entry.gotra === 'माण्डव्य')).toBe(true);
   });
 });
 
@@ -1208,6 +1222,132 @@ describe('getAstronomicalPanchang', () => {
     // Legacy sunrise mode (exactMoment=false) retains sunrise Tithi behavior
     const legacy = getAstronomicalPanchang(new Date('2026-11-20T13:38:50Z'), 'Kathmandu');
     expect(legacy.tithiNumber).toBe(10);
+  });
+});
+
+// --- rashifalPeriodDistinctness.test.ts ---
+describe('getLiveDailyRashifal (Distinct Daily / Weekly / Monthly / Yearly)', () => {
+  it('produces strictly distinct predictions, period labels, transit summaries, timelines, and remedies across all 4 periods in Nepali and English', () => {
+    const targetDate = new Date('2026-12-30T06:00:00Z');
+    const periods = ['daily', 'weekly', 'monthly', 'yearly'] as const;
+
+    for (const lang of ['ne', 'en'] as const) {
+      const byPeriod = periods.map((p) => getLiveDailyRashifal(targetDate, p, lang));
+
+      for (const list of byPeriod) {
+        expect(list).toHaveLength(12);
+      }
+
+      // Check every single Rashi (0..11) differs across all 4 periods
+      for (let i = 0; i < 12; i++) {
+        const preds = new Set(byPeriod.map((list) => list[i].prediction));
+        const labels = new Set(byPeriod.map((list) => list[i].periodLabel));
+        const summaries = new Set(byPeriod.map((list) => list[i].transitSummary));
+        const remedies = new Set(byPeriod.map((list) => list[i].remedy));
+        const timelines = new Set(
+          byPeriod.map((list) => JSON.stringify(list[i].timeline || []))
+        );
+
+        expect(preds.size).toBe(4);
+        expect(labels.size).toBe(4);
+        expect(summaries.size).toBe(4);
+        expect(remedies.size).toBe(4);
+        expect(timelines.size).toBe(4);
+        for (const list of byPeriod) {
+          expect(list[i].prediction).not.toContain('undefined');
+          expect(list[i].transitSummary).toBeTruthy();
+          expect(list[i].focusLabel).toBeTruthy();
+          expect(list[i].focusHighlight).toBeTruthy();
+          expect(list[i].cautionNote).toBeTruthy();
+          expect((list[i].timeline || []).length).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it('gives distinct daily predictions for all 12 signs in both Nepali and English', () => {
+    const targetDate = new Date('2026-12-30T06:00:00Z');
+    for (const lang of ['ne', 'en'] as const) {
+      const daily = getLiveDailyRashifal(targetDate, 'daily', lang);
+      const uniquePredictions = new Set(daily.map((r) => r.prediction));
+      expect(uniquePredictions.size).toBe(12);
+    }
+  });
+
+  it('changes forecasts dynamically when advancing day, week, month, or year (including BS year label)', () => {
+    const base = new Date('2026-12-30T06:00:00Z');
+    const nextDay = new Date('2027-01-01T06:00:00Z'); // +2 days so Moon changes sign cleanly
+    const nextWeek = new Date('2027-01-07T06:00:00Z');
+    const nextMonth = new Date('2027-02-01T06:00:00Z');
+    const nextYear = new Date('2027-12-30T06:00:00Z');
+
+    const d1 = getLiveDailyRashifal(base, 'daily', 'ne');
+    const d2 = getLiveDailyRashifal(nextDay, 'daily', 'ne');
+    expect(d1.some((r, idx) => r.prediction !== d2[idx].prediction)).toBe(true);
+
+    const w1 = getLiveDailyRashifal(base, 'weekly', 'ne');
+    const w2 = getLiveDailyRashifal(nextWeek, 'weekly', 'ne');
+    expect(w1[0].periodLabel).not.toBe(w2[0].periodLabel);
+    expect(w1.some((r, idx) => r.prediction !== w2[idx].prediction)).toBe(true);
+
+    const m1 = getLiveDailyRashifal(base, 'monthly', 'ne');
+    const m2 = getLiveDailyRashifal(nextMonth, 'monthly', 'ne');
+    expect(m1[0].periodLabel).not.toBe(m2[0].periodLabel);
+    expect(m1.some((r, idx) => r.prediction !== m2[idx].prediction)).toBe(true);
+
+    const y1 = getLiveDailyRashifal(base, 'yearly', 'ne');
+    const y2 = getLiveDailyRashifal(nextYear, 'yearly', 'ne');
+    expect(y1[0].periodLabel).toContain('२०८३');
+    expect(y2[0].periodLabel).toContain('२०८४');
+    expect(y2[0].prediction).not.toContain('२०८३');
+    expect(y1.some((r, idx) => r.transitSummary !== y2[idx].transitSummary)).toBe(true);
+  });
+
+  it('enforces progressive detail depth (daily < weekly < monthly < yearly) and strictly distinct Disha Shool-safe Vedic directions for all 12 signs', () => {
+    const targetDate = new Date('2026-12-30T06:00:00Z');
+    const p = getAstronomicalPanchang(targetDate);
+
+    for (const lang of ['ne', 'en'] as const) {
+      const daily = getLiveDailyRashifal(targetDate, 'daily', lang);
+      const weekly = getLiveDailyRashifal(targetDate, 'weekly', lang);
+      const monthly = getLiveDailyRashifal(targetDate, 'monthly', lang);
+      const yearly = getLiveDailyRashifal(targetDate, 'yearly', lang);
+
+      for (let i = 0; i < 12; i++) {
+        // Strict progressive depth hierarchy
+        expect(daily[i].prediction.length).toBeLessThan(weekly[i].prediction.length);
+        expect(weekly[i].prediction.length).toBeLessThan(monthly[i].prediction.length);
+        expect(monthly[i].prediction.length).toBeLessThan(yearly[i].prediction.length);
+
+        // Structured deep sections scale up strictly
+        expect(daily[i].deepSections?.length ?? 0).toBe(0);
+        expect(weekly[i].deepSections?.length).toBe(1);
+        expect(monthly[i].deepSections?.length).toBe(3);
+        expect(yearly[i].deepSections?.length).toBe(5);
+
+        // Timelines scale for monthly & yearly (4 weeks / 4 quarters)
+        expect(monthly[i].timeline?.length).toBe(4);
+        expect(yearly[i].timeline?.length).toBe(4);
+
+        // All 4 periods MUST have strictly distinct lucky directions with Vedic explanation
+        const dirs = [
+          daily[i].luckyDirection,
+          weekly[i].luckyDirection,
+          monthly[i].luckyDirection,
+          yearly[i].luckyDirection,
+        ];
+        expect(new Set(dirs).size).toBe(4);
+        expect(daily[i].directionReason).toBeTruthy();
+        expect(weekly[i].directionReason).toBeTruthy();
+        expect(monthly[i].directionReason).toBeTruthy();
+        expect(yearly[i].directionReason).toBeTruthy();
+
+        // Daily lucky direction must never clash with today's Disha Shool
+        if (lang === 'ne') {
+          expect(p.dishaShool.includes(daily[i].luckyDirection!)).toBe(false);
+        }
+      }
+    }
   });
 });
 

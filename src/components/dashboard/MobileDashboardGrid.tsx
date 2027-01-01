@@ -13,6 +13,7 @@ import { prefetchTab, prefetchModal, registerModalPreloader, recordOpenedModal }
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { SectionErrorBoundary } from '../common/ErrorBoundaries';
 import type { PujaSubMenu } from '../../utils/pujaEngine';
+import { useBackButtonHandler } from '../../utils/backNavigation';
 
 const GotrawaliExplorer = lazyWithRetry(() =>
   import('../GotrawaliSection').then((m) => ({ default: m.GotrawaliExplorer }))
@@ -71,6 +72,7 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
   const [activeModal, setActiveModal] = useState<
     'rashi' | 'gotra' | 'sankalpa' | 'mantra' | 'muhurat' | 'contact' | null
   >(null);
+  useBackButtonHandler(activeModal !== null, () => setActiveModal(null), 60, `home-modal-${activeModal ?? 'none'}`);
 
   const openKnowledgeModal = (
     modal: 'rashi' | 'gotra' | 'sankalpa' | 'mantra' | 'muhurat' | 'contact'

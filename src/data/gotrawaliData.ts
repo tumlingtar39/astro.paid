@@ -34,19 +34,22 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     veda: 'शुक्ल यजुर्वेद / सामवेद',
     shakha: 'माध्यन्दिनीय / कौथुमी',
     sutra: 'कात्यायन / पारस्कर गृह्यसूत्र',
-    sagotraRuleNe: 'कश्यप, अवत्सार र शाण्डिल्य शाखाहरूबीच सगोत्र तथा समानप्रवर विवाह निषेध मानिन्छ।',
+    sagotraRuleNe: 'कश्यप, अवत्सार र शाण्डिल्य शाखाहरूबीच सगोत्र तथा समानप्रवर विवाह निषेध मानिन्छ। निर्णयसिन्धुअनुसार गोत्र स्पष्ट नखुलेका वा छुटेका थरलाई परम्परागत रूपमा काश्यप गोत्रमा मिलाउने प्रचलन छ।',
     surnames: [
-      'अधिकारी', 'घिमिरे', 'थापा (बगाले / गोदार)', 'रायमाझी', 'पाण्डे (बगाले)',
-      'शाह / शाही', 'चन्द', 'रावल', 'बोगटी', 'बुढाथोकी', 'भण्डारी', 'देवकोटा',
-      'पनेरु', 'लम्साल', 'कुँवर', 'चौलागाईं', 'बास्तोला', 'सिलवाल', 'ओझा',
-      'गड्तौला', 'बडु', 'सञ्जेल', 'जोशी', 'झा', 'मिश्र', 'गौली', 'बानियाँ',
-      'मगर (कश्यप शाखा)', 'श्रेष्ठ (कश्यप शाखा)'
+      'अधिकारी', 'अधिकारी (भँडारे)', 'अधिकारी (खिलचिने)', 'अधिकारी (कौवाली)',
+      'घिमिरे', 'घिमिरे (बूढीपोला)', 'घिमिरे (चितापखाला)', 'घिमिरे (चितिखोले)',
+      'घिमिरे (बुढियाल)', 'घिमिरे (रुमाले)', 'थापा (बगाले / गोदार)', 'रायमाझी',
+      'पाण्डे (बगाले)', 'शाह / शाही', 'चन्द', 'रावल', 'बोगटी', 'बुढाथोकी',
+      'भण्डारी', 'देवकोटा', 'पनेरु', 'लम्साल', 'कुँवर', 'चौलागाईं', 'बास्तोला',
+      'सिलवाल', 'ओझा', 'गड्तौला', 'बडु', 'सञ्जेल', 'जोशी', 'झा', 'मिश्र',
+      'गौली', 'गोदार', 'बानियाँ', 'मगर (कश्यप शाखा)', 'श्रेष्ठ (कश्यप शाखा)'
     ],
     surnamesEn: [
-      'adhikari', 'ghimire', 'thapa', 'bagale', 'godar', 'rayamajhi', 'pandey', 'pande',
-      'shah', 'shahi', 'chand', 'rawal', 'bogati', 'budhathoki', 'bhandari', 'devkota',
-      'paneru', 'lamsal', 'kunwar', 'chaulagain', 'bastola', 'silwal', 'ojha',
-      'gadtaula', 'badu', 'sanjel', 'joshi', 'jha', 'mishra', 'baniya', 'shrestha'
+      'adhikari', 'bhandare', 'khilchine', 'kauwali', 'ghimire', 'budhipola', 'chitapakhala',
+      'chitikhale', 'budhiyal', 'rumale', 'thapa', 'bagale', 'godar', 'rayamajhi', 'pandey',
+      'pande', 'shah', 'shahi', 'chand', 'rawal', 'bogati', 'budhathoki', 'bhandari',
+      'devkota', 'paneru', 'lamsal', 'kunwar', 'chaulagain', 'bastola', 'silwal', 'ojha',
+      'gadtaula', 'badu', 'sanjel', 'joshi', 'jha', 'mishra', 'gauli', 'baniya', 'shrestha'
     ],
   },
   {
@@ -66,18 +69,23 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र / कात्यायन श्रौतसूत्र',
     sagotraRuleNe: 'भारद्वाज गोत्रीहरूको आङ्गिरस–बार्हस्पत्य–भारद्वाज त्रिप्रवर हुने भएकाले अन्य भारद्वाज तथा गर्ग/गौतम प्रवरसँग सप्रवर विचार गरिन्छ।',
     surnames: [
-      'पोखरेल (पानी पोखरेल)', 'सुवेदी', 'पन्त', 'वाग्ले', 'चौलागाईं', 'निरौला',
-      'दुलाल', 'देवकोटा', 'सिटौला', 'बास्कोटा', 'अधिकारी', 'पन्थी', 'सिलवाल',
-      'बस्नेत (खप्तडी)', 'बुढाथोकी', 'बिष्ट', 'खड्का', 'लोहनी', 'राउत', 'पाण्डे (खप्तडी)',
-      'कँडेल', 'सापकोटा', 'तिमिल्सिना', 'तिवारी', 'द्विवेदी', 'चौबे', 'शुक्ला',
-      'चन्द', 'मल्ल', 'राणा', 'थापा (सुयाल)', 'शेर्पाली', 'ओली', 'प्याकुरेल'
+      'पोखरेल (पानी पोखरेल)', 'सुवेदी (स्वेदी / च्वै)', 'पन्त (पन्थ)', 'वाग्ले', 'चौलागाईं',
+      'निरौला', 'संग्रौला', 'दुलाल', 'देवकोटा', 'सिटौला', 'बास्कोटा', 'अधिकारी', 'ओझा',
+      'कँडेल (उपाध्याय / खड्का)', 'काप्री', 'कैनी', 'खाँ (ठकुरी)', 'खाँड', 'खनी', 'गेताल',
+      'महाराजजी थापा', 'चम्करिया', 'चम्पाल', 'चिमरिया', 'चौधरी', 'चौहान', 'जम्लागाईं',
+      'जुम्ली', 'जोशी', 'ठगुन्न', 'पन्थी', 'सिलवाल', 'बस्नेत (खप्तडी)', 'बुढाथोकी',
+      'बिष्ट', 'खड्का', 'लोहनी', 'राउत', 'पाण्डे (खप्तडी)', 'सापकोटा', 'तिमिल्सिना',
+      'तिवारी', 'द्विवेदी', 'चौबे', 'शुक्ला', 'चन्द (कुमाउनी / प्यूठानी / ठकुरी)',
+      'मल्ल', 'राणा', 'थापा (सुयाल)', 'शेर्पाली', 'ओली', 'प्याकुरेल'
     ],
     surnamesEn: [
-      'pokharel', 'pokhrel', 'subedi', 'pant', 'panta', 'wagle', 'chaulagain', 'niraula',
-      'dulal', 'devkota', 'sitaula', 'baskota', 'adhikari', 'panthi', 'silwal',
-      'basnet', 'budhathoki', 'bista', 'bist', 'khadka', 'lohani', 'raut', 'pandey',
-      'kandel', 'sapkota', 'timilsina', 'tiwari', 'dwivedi', 'chaube', 'shukla',
-      'chand', 'malla', 'rana', 'thapa', 'oli', 'pyakurel'
+      'pokharel', 'pokhrel', 'subedi', 'swedi', 'pant', 'panta', 'panth', 'wagle', 'chaulagain',
+      'niraula', 'sangraula', 'sangroula', 'dulal', 'devkota', 'sitaula', 'baskota', 'adhikari',
+      'ojha', 'kandel', 'kapri', 'kaini', 'khadka', 'khand', 'khani', 'getal', 'thapa',
+      'chamkariya', 'champal', 'chimariya', 'chaudhary', 'chauhan', 'jamlagain', 'jumli',
+      'joshi', 'thagunna', 'panthi', 'silwal', 'basnet', 'budhathoki', 'bista', 'bist',
+      'lohani', 'raut', 'pandey', 'pande', 'sapkota', 'timilsina', 'tiwari', 'dwivedi',
+      'chaube', 'shukla', 'chand', 'malla', 'rana', 'sherpali', 'oli', 'pyakurel'
     ],
   },
   {
@@ -97,12 +105,16 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'आश्वलायन / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'वशिष्ठ र पराशर गोत्रमा समान ऋषि प्रवर (वशिष्ठ, शक्ति, पराशर) रहने परम्परा भएकाले विवाहमा प्रवर मिलान हेरिन्छ।',
     surnames: [
-      'भट्टराई', 'सुयल (थापा / घर्ती)', 'राउत', 'मुडभरी', 'चालिसे',
+      'खरेल', 'भट्टराई', 'सुयल (थापा / घर्ती)', 'राउत', 'मुडभरी / मडवरी', 'चालिसे',
+      'थाङ्सिङे (भण्डारी)', 'पल्लाकोटी', 'पाठक', 'केशरी', 'कसेरा', 'कारञ्जित', 'खनियाँ',
+      'गाम्नागे', 'घर्ती', 'चलाउने', 'पन्त', 'बिष्ट', 'माझी', 'सोती', 'गैरे',
       'खनाल', 'भण्डारी', 'सिंखडा', 'दवाडी', 'खराल', 'बानियाँ',
-      'थान्सिङे', 'पाण्डे', 'मल्ल', 'सेन', 'सिंह', 'कुँवर', 'राणा'
+      'पाण्डे', 'मल्ल', 'सेन', 'सिंह', 'कुँवर', 'राणा'
     ],
     surnamesEn: [
-      'bhattarai', 'suyal', 'thapa', 'raut', 'mudbhari', 'chalise',
+      'kharel', 'bhattarai', 'suyal', 'thapa', 'raut', 'mudbhari', 'madawari', 'chalise',
+      'thangsinge', 'pallakoti', 'pathak', 'keshari', 'kasera', 'karanjit', 'khaniya',
+      'gamnage', 'gharti', 'chalaune', 'pant', 'bista', 'majhi', 'soti', 'gaire',
       'khanal', 'bhandari', 'simkhada', 'dawadi', 'kharal', 'baniya',
       'pandey', 'malla', 'sen', 'singh', 'kunwar', 'rana'
     ],
@@ -124,14 +136,24 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'आश्वलायन / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'अत्रि र आत्रेय एउटै ऋषि परम्पराका गोत्र भएकाले आत्रेय–अत्रि बीच सगोत्र विवाह वर्जित हुन्छ।',
     surnames: [
-      'पौडेल', 'अर्याल', 'सिग्देल', 'चापागाईं', 'खतिवडा', 'दवाडी', 'दुवाडी',
-      'वस्ती', 'पुडासैनी', 'अधिकारी', 'थापा (पुँवर / अर्जल)', 'खत्री (के.सी.)',
-      'ओझा', 'मल्ल', 'हमाल', 'चन्द', 'मिश्र', 'कलौनी', 'पाठक', 'पोखरेल', 'पाण्डे'
+      'पौडेल', 'अर्याल (काला)', 'सिग्देल', 'चापागाईं', 'खतिवडा', 'गौतम', 'दवाडी', 'दुवाडी',
+      'दुलाल', 'गेलाल', 'गैली (पाठक)', 'वस्ती', 'पुडासैनी', 'अधिकारी', 'पहारी', 'गोतामे',
+      'गोदार', 'ठाडाराई', 'डाँगी', 'घोताने गुरुङ', 'अवस्थी', 'कठायत', 'कवारी',
+      'खड्का (कालिकोटी)', 'कुलकर्णी (महाराष्ट्री)', 'बगाले (गोरा)', 'डोटेल', 'थलारी',
+      'थापा (कालिकोटी / खुलाल / पुवार / बगाले / विहारे)', 'पमार क्षेत्री', 'बम',
+      'राक्से ठकुरी', 'भट्ट (पाशुपत)', 'मड़ाती ठकुरी', 'मल्ल ठकुरी (अछामी / पर्वते / समाल)',
+      'हमाल (काले / गोरे)', 'सोमवंशी (अछामी ठकुरी)', 'समाल', 'सन्देल', 'मैदाली',
+      'यादव', 'रानाभाट', 'शाह ठकुरी (रास्कोटी समाल)', 'खत्री (के.सी.)', 'ओझा',
+      'चन्द', 'मिश्र', 'कलौनी', 'पाठक', 'पोखरेल', 'पाण्डे'
     ],
     surnamesEn: [
-      'poudel', 'paudel', 'aryal', 'sigdel', 'chapagain', 'khatiwada', 'dawadi', 'duwadi',
-      'wasti', 'basti', 'pudasaini', 'adhikari', 'thapa', 'khatri', 'kc',
-      'ojha', 'malla', 'hamal', 'chand', 'mishra', 'kalauni', 'pathak', 'pokharel', 'pandey'
+      'poudel', 'paudel', 'aryal', 'sigdel', 'chapagain', 'khatiwada', 'gautam', 'dawadi',
+      'duwadi', 'dulal', 'gelal', 'gaili', 'wasti', 'basti', 'pudasaini', 'adhikari',
+      'pahari', 'gotame', 'godar', 'thadarai', 'dangi', 'ghotane', 'gurung', 'awasthi',
+      'kathayat', 'kawari', 'khadka', 'kalikoti', 'kulkarni', 'bagale', 'dotel', 'thalari',
+      'thapa', 'pamar', 'bam', 'rakse', 'bhatta', 'madati', 'malla', 'samal', 'hamal',
+      'somavanshi', 'sandel', 'maidali', 'yadav', 'ranabhat', 'shah', 'raskoti', 'khatri',
+      'kc', 'ojha', 'chand', 'mishra', 'kalauni', 'pathak', 'pokharel', 'pandey'
     ],
   },
   {
@@ -151,14 +173,18 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'कात्यायन / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'कौण्डिन्य गोत्रीहरूको आदिप्रवर वशिष्ठ र मध्यप्रवर मैत्रावरुण हुन्छ; सगोत्र विवाह निषेध छ।',
     surnames: [
-      'आचार्य', 'प्याकुरेल', 'सत्याल', 'पन्थी', 'बास्कोटा', 'न्यौपाने',
-      'त्रिताल', 'पराजुली', 'मरासिनी', 'सापकोटा', 'गजुरेल', 'खड्का',
-      'बस्नेत (श्रीपाली)', 'थापा (खुलाल)', 'पाँडे / पाण्डे', 'राणा', 'शाह / शाही'
+      'आचार्य (लम्जेल / भवावगी / दीक्षित)', 'गाग्ले', 'प्याकुरेल', 'सत्याल', 'पन्थी',
+      'बास्कोटा / बाँस्कोटा', 'गैरे', 'न्यौपाने', 'त्रिताल', 'पराजुली', 'मरासिनी',
+      'सापकोटा', 'गजुरेल', 'खड्का (कमलकोटे / लकाई)', 'भण्डारी (काला)', 'पाठक',
+      'बन्जाडे', 'बञ्जरा', 'रावल', 'लम्जाल', 'बस्नेत (श्रीपाली)', 'थापा (वाग्ले / बगाले / खुलाल)',
+      'पनेरु', 'पाँडे / पाण्डे', 'राणा', 'शाह / शाही'
     ],
     surnamesEn: [
-      'acharya', 'pyakurel', 'satyal', 'panthi', 'baskota', 'nyaupane', 'neupane',
-      'trital', 'parajuli', 'marasini', 'sapkota', 'gajurel', 'khadka',
-      'basnet', 'thapa', 'pande', 'pandey', 'rana', 'shah', 'shahi'
+      'acharya', 'lamjel', 'dixit', 'gagle', 'pyakurel', 'satyal', 'panthi', 'baskota',
+      'gaire', 'nyaupane', 'neupane', 'trital', 'parajuli', 'marasini', 'sapkota',
+      'gajurel', 'khadka', 'kamalkote', 'lakai', 'bhandari', 'pathak', 'banjade',
+      'banjara', 'rawal', 'lamjal', 'basnet', 'thapa', 'paneru', 'pande', 'pandey',
+      'rana', 'shah', 'shahi'
     ],
   },
   {
@@ -178,12 +204,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'गोभिल / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'विश्वामित्र, कौशिक र घृतकौशिकको मूल प्रवरमा विश्वामित्र ऋषि पर्दछन्।',
     surnames: [
-      'भट्ट', 'लोहनी', 'पनेरु', 'सापकोटा', 'प्रसाईं', 'अमात्य', 'जोशी',
-      'राजोपाध्याय', 'पाण्डे', 'मल्ल', 'के.सी. (खत्री)', 'सेन', 'बोगटी', 'नेवार श्रेष्ठ'
+      'भट्ट (अनिल)', 'दुवाडी', 'निरवंशी राई', 'रयाल', 'लोहनी', 'पनेरु', 'सापकोटा',
+      'प्रसाईं', 'अमात्य', 'जोशी', 'राजोपाध्याय', 'पाण्डे', 'मल्ल',
+      'के.सी. (खत्री)', 'सेन', 'बोगटी', 'नेवार श्रेष्ठ'
     ],
     surnamesEn: [
-      'bhatta', 'lohani', 'paneru', 'sapkota', 'prasai', 'amatya', 'joshi',
-      'rajopadhyaya', 'pandey', 'malla', 'kc', 'khatri', 'sen', 'bogati', 'shrestha'
+      'bhatta', 'duwadi', 'nirwanshi', 'rai', 'rayal', 'lohani', 'paneru', 'sapkota',
+      'prasai', 'amatya', 'joshi', 'rajopadhyaya', 'pandey', 'malla',
+      'kc', 'khatri', 'sen', 'bogati', 'shrestha'
     ],
   },
   {
@@ -203,12 +231,16 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'गोभिल / गौतम धर्मसूत्र',
     sagotraRuleNe: 'गौतम गोत्रको आङ्गिरस–आयस्य–गौतम त्रिप्रवर हुन्छ; सगोत्र विवाह वर्जित मानिन्छ।',
     surnames: [
-      'गौतम', 'त्रिपाठी', 'दंगाल', 'दङ्गाल', 'चन्द', 'मल्ल', 'तिवारी',
-      'जोशी', 'सिवाकोटी', 'सञ्ज्याल', 'पन्थी', 'पाठक', 'झा', 'राणा', 'कुँवर', 'खत्री'
+      'गौतम', 'त्रिपाठी', 'दंगाल / दङ्गाल', 'गुणी', 'ढोडारी', 'इन्दौरिया (गौड)', 'चन',
+      'नेगी', 'पाडे (पलेउ)', 'बम (ठकुरी)', 'विष्ट', 'भण्डारी', 'महत', 'महतो',
+      'चन्द', 'मल्ल', 'तिवारी', 'जोशी', 'सिवाकोटी', 'सञ्ज्याल', 'पन्थी', 'पाठक',
+      'झा', 'राणा', 'कुँवर', 'खत्री'
     ],
     surnamesEn: [
-      'gautam', 'tripathi', 'dangal', 'chand', 'malla', 'tiwari',
-      'joshi', 'siwakoti', 'sanjyal', 'panthi', 'pathak', 'jha', 'rana', 'kunwar', 'khatri'
+      'gautam', 'tripathi', 'dangal', 'guni', 'dhodari', 'indoriya', 'chan', 'negi',
+      'pande', 'paleu', 'bam', 'bista', 'bhandari', 'mahat', 'mahato', 'chand', 'malla',
+      'tiwari', 'joshi', 'siwakoti', 'sanjyal', 'panthi', 'pathak', 'jha', 'rana',
+      'kunwar', 'khatri'
     ],
   },
   {
@@ -228,12 +260,22 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'गर्ग र गार्ग्य एउटै ऋषि परम्परा हुन्; समान गोत्रमा विवाह हुँदैन।',
     surnames: [
-      'रिजाल', 'गजुरेल', 'लामिछाने', 'भुर्तेल', 'भट्ट', 'पन्त', 'भण्डारी',
-      'पोखरेल', 'थापा (पुँवर)', 'बस्नेत', 'पाण्डे', 'बास्तोला', 'सिम्खडा', 'मिश्र'
+      'रिजाल', 'रिसाल', 'गजुरेल', 'लामिछाने (भट्ट / थापा / गुरुङ)', 'भुर्तेल',
+      'अचार्ज (भुर्तेल)', 'आचार्य', 'भेटवाल', 'बाँस्तोला / बास्तोला', 'पाल्पाली खड्का',
+      'रोकाहा', 'रोका', 'जोशी (झिँजार)', 'झिझार', 'चुँडाल', 'चुकुडाल',
+      'पाल (डोटेली)', 'पोखरेल (दङ्गाली)', 'मल्ल (रैकाज्यू)', 'लम्जेल', 'वैद्य (महाराष्ट्री)',
+      'शाह (काँस्केली खाँड / रैकाज्य)', 'अग्रवाल', 'खेतान', 'गुप्ता (अग्रवाल)',
+      'गोयल (अग्रवाल)', 'गोयन्का', 'चौधरी (अग्रवाल)', 'पोद्दार (अग्रवाल)', 'मित्तल',
+      'मोदी', 'वंशल', 'भट्ट', 'पन्त', 'भण्डारी', 'थापा (पुँवर / लामिछाने)', 'बस्नेत',
+      'पाण्डे', 'सिम्खडा', 'मिश्र'
     ],
     surnamesEn: [
-      'rijal', 'gajurel', 'lamichhane', 'bhurtel', 'bhatta', 'pant', 'bhandari',
-      'pokharel', 'thapa', 'basnet', 'pandey', 'bastola', 'simkhada', 'mishra'
+      'rijal', 'risal', 'gajurel', 'lamichhane', 'bhurtel', 'acharya', 'bhetwal',
+      'bastola', 'khadka', 'palpali', 'rokaha', 'roka', 'joshi', 'jhijar', 'chudal',
+      'chukudal', 'pal', 'pokharel', 'dangali', 'malla', 'raikajyu', 'lamjel', 'vaidya',
+      'shah', 'khand', 'agrawal', 'agarwal', 'khetan', 'gupta', 'goyal', 'goenka',
+      'chaudhary', 'poddar', 'mittal', 'modi', 'bansal', 'bhatta', 'pant', 'bhandari',
+      'thapa', 'basnet', 'pandey', 'simkhada', 'mishra', 'gurung'
     ],
   },
   {
@@ -253,12 +295,18 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'गोभिल गृह्यसूत्र',
     sagotraRuleNe: 'शाण्डिल्य गोत्रका प्रमुख प्रवर कश्यप र अवत्सारसँग मिल्ने हुनाले सावधानीपूर्वक प्रवर जाँच गरिन्छ।',
     surnames: [
-      'काफ्ले', 'महत', 'प्रसाईं', 'कोइराला', 'खड्का', 'रायमाझी', 'पाठक',
-      'झा', 'मिश्र', 'तिम्सिना', 'न्यौपाने', 'पाण्डे', 'गिरी', 'पुरी', 'गोस्वामी', 'राजभण्डारी'
+      'कटुवाल', 'काफ्ले (साजी / वासी)', 'महत (क्षत्रीय)', 'प्रसाईं', 'कोइराला',
+      'चन्दने', 'जावा', 'जोशी (तंतोला)', 'झा', 'तिवारी', 'दास', 'धामी', 'पाइन',
+      'पाठक', 'वरई', 'बसिया', 'विष्ट (कापोल्य / काफल)', 'मण्डल', 'मिश्र',
+      'राउल (मनकोटी)', 'सामन्ती', 'सावा', 'खड्का', 'रायमाझी', 'तिम्सिना',
+      'न्यौपाने', 'पाण्डे', 'गिरी', 'पुरी', 'गोस्वामी', 'राजभण्डारी'
     ],
     surnamesEn: [
-      'kafle', 'kaphle', 'mahat', 'prasai', 'koirala', 'khadka', 'rayamajhi', 'pathak',
-      'jha', 'mishra', 'timsina', 'nyaupane', 'pandey', 'giri', 'puri', 'goswami', 'rajbhandari'
+      'katuwal', 'katwal', 'kafle', 'kaphle', 'mahat', 'prasai', 'koirala', 'chandane',
+      'jawa', 'joshi', 'jha', 'tiwari', 'das', 'dhami', 'pain', 'pathak', 'barai',
+      'basiya', 'bista', 'mandal', 'mishra', 'raul', 'manakoti', 'samanti', 'sawa',
+      'khadka', 'rayamajhi', 'timsina', 'nyaupane', 'pandey', 'giri', 'puri', 'goswami',
+      'rajbhandari'
     ],
   },
   {
@@ -278,12 +326,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र / पराशर स्मृति',
     sagotraRuleNe: 'वशिष्ठ, शक्ति, पराशर त्रिप्रवर रहने भएकाले पराशर र वशिष्ठबीच सप्रवर विचार गरिन्छ।',
     surnames: [
-      'मरहट्ठा', 'कट्टेल', 'लामा पौडेल', 'शर्मा', 'व्यास', 'तिवारी',
-      'पराशर', 'चौलागाईं', 'पन्त', 'जोशी'
+      'मरहट्ठा / पर्हट्ठा', 'कट्टेल / कटेल', 'आर्य', 'कार्की (लामा / पुँवार)',
+      'कुँवर (जोगी)', 'डोंगरे', 'पन्त', 'पन्थ', 'रौइला', 'रुहेल', 'धिमाल', 'पण्डित',
+      'नराल', 'लामा पौडेल', 'शर्मा', 'व्यास', 'तिवारी', 'पराशर', 'चौलागाईं', 'जोशी'
     ],
     surnamesEn: [
-      'marahatta', 'marhattha', 'kattel', 'poudel', 'sharma', 'vyas', 'tiwari',
-      'parashar', 'chaulagain', 'pant', 'joshi'
+      'marahatta', 'marhattha', 'parhatta', 'kattel', 'katel', 'arya', 'karki',
+      'puwar', 'kunwar', 'dongre', 'pant', 'panth', 'rauila', 'ruhel', 'dhimal',
+      'pandit', 'naral', 'poudel', 'sharma', 'vyas', 'tiwari', 'parashar', 'chaulagain', 'joshi'
     ],
   },
   {
@@ -303,12 +353,16 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'ढकाल, मैनाली, ओली आदि उपमन्यु गोत्रीहरूको आदिप्रवर वशिष्ठ र भरद्वसु हो।',
     surnames: [
-      'ढकाल', 'ओली / वली', 'मैनाली', 'खनाल', 'बर्तौला', 'भण्डारी',
-      'दाहाल', 'भट्ट', 'तिमल्सिना', 'बगाले'
+      'ढकाल', 'उप्रेती', 'ओली / वली', 'मैनाली', 'कर्माचार्य', 'जोशी', 'दुलाल',
+      'पाँडे / पाण्डेय', 'भट्ट (दुवाल)', 'बर्तौला', 'दैनी', 'पचभैया (महाराष्ट्री)',
+      'पाठक', 'फुलारा', 'विष्ट (डडे)', 'मिश्र', 'वैद्य', 'पन्त (आचार्य)',
+      'खनाल', 'भण्डारी', 'दाहाल', 'तिमल्सिना', 'बगाले'
     ],
     surnamesEn: [
-      'dhakal', 'oli', 'wali', 'mainali', 'khanal', 'bartaula', 'bhandari',
-      'dahal', 'bhatta', 'timalsina', 'bagale'
+      'dhakal', 'upreti', 'oli', 'wali', 'mainali', 'karmacharya', 'joshi', 'dulal',
+      'pande', 'pandey', 'bhatta', 'duwal', 'bartaula', 'daini', 'pachbhaiya',
+      'pathak', 'phulara', 'bista', 'dade', 'mishra', 'vaidya', 'pant', 'khanal',
+      'bhandari', 'dahal', 'timalsina', 'bagale'
     ],
   },
   {
@@ -328,12 +382,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'खनाल, नेपाल, बराल, सुतार कार्की आदि घृतकौशिक गोत्रीहरू एउटै गोत्र मानिन्छन्।',
     surnames: [
-      'नेपाल', 'खनाल', 'बराल', 'कार्की (सुतार कार्की)', 'पण्डित',
+      'नेपाल', 'खनाल (खोरिया / गरा)', 'बराल', 'कार्की (सुतार कार्की)', 'पण्डित',
+      'बर्देवा', 'अपागाईं', 'खत्री', 'राताटिंगुली', 'बराइली',
       'बस्नेत', 'खड्का', 'घिमिरे', 'थापा'
     ],
     surnamesEn: [
-      'nepal', 'khanal', 'baral', 'karki', 'sutar', 'pandit',
-      'basnet', 'khadka', 'ghimire', 'thapa'
+      'nepal', 'khanal', 'baral', 'karki', 'sutar', 'pandit', 'bardewa',
+      'apagain', 'khatri', 'ratatinguli', 'baraili', 'basnet', 'khadka',
+      'ghimire', 'thapa'
     ],
   },
   {
@@ -353,12 +409,18 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर / आश्वलायन गृह्यसूत्र',
     sagotraRuleNe: 'रेग्मी, बिडारी, फुयाल, लुइँटेल, रिमाल, ढुङ्गेल आदि कौशिक गोत्रमा पर्दछन्।',
     surnames: [
-      'रेग्मी', 'बिडारी', 'फुयाल', 'लुइँटेल', 'रिमाल', 'ढुङ्गेल',
-      'पाठक', 'तिवारी', 'लामिछाने', 'खड्का', 'बञ्जारा', 'माझी'
+      'ढुङ्गाना', 'धिताल', 'रेग्मी', 'बिडारी', 'फुयाल / फुँयाल', 'लुइँटेल', 'रिमाल',
+      'ढुङ्गेल', 'पुडासैनी', 'रायमाझी', 'खप्तरी बस्नेत', 'खड्का (खपटी)', 'बस्ताकोटी',
+      'बानियाँ', 'रघुवंशी भण्डारी', 'बुडथापा', 'घोडासैनी', 'चिमाली', 'टण्डन',
+      'डाँगी', 'थामी', 'बखेती', 'सञ्जेल', 'ओझा', 'पाठक', 'तिवारी', 'लामिछाने',
+      'बञ्जारा', 'माझी', 'थापा'
     ],
     surnamesEn: [
-      'regmi', 'bidari', 'phuyal', 'fuyal', 'luitel', 'rimal', 'dhungel',
-      'pathak', 'tiwari', 'lamichhane', 'khadka', 'banjara', 'majhi'
+      'dhungana', 'dhital', 'regmi', 'bidari', 'phuyal', 'fuyal', 'luitel', 'rimal',
+      'dhungel', 'pudasaini', 'rayamajhi', 'khaptari', 'basnet', 'khadka', 'khapati',
+      'bastakoti', 'baniya', 'raghuvanshi', 'bhandari', 'budthapa', 'ghodasaini',
+      'chimali', 'tandon', 'dangi', 'thami', 'bakheti', 'sanjel', 'ojha', 'pathak',
+      'tiwari', 'lamichhane', 'banjara', 'majhi', 'thapa'
     ],
   },
   {
@@ -378,12 +440,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'भार्गव, जमदग्नि र सावर्ण/वत्स गोत्रमा पञ्चप्रवर ऋषिहरू साझा हुने भएकाले विवाहमा सप्रवर विचार आवश्यक हुन्छ।',
     surnames: [
-      'पोखरेल (दूध पोखरेल)', 'बोहरा', 'त्रिपाठी', 'पाठक', 'पण्डित',
-      'दुबे', 'जोशी', 'भार्गव', 'थापा'
+      'पोखरेल (दूध पोखरेल)', 'मिश्र', 'अवस्थी (देशोत्तरा)', 'चौहान क्षेत्री', 'नागिला',
+      'बुढाथोकी दाहाल', 'बोहरा', 'त्रिपाठी', 'पाठक', 'पण्डित', 'दुबे', 'जोशी',
+      'भार्गव', 'थापा'
     ],
     surnamesEn: [
-      'pokharel', 'pokhrel', 'bohora', 'bohara', 'tripathi', 'pathak', 'pandit',
-      'dube', 'dubey', 'joshi', 'bhargava', 'thapa'
+      'pokharel', 'pokhrel', 'mishra', 'awasthi', 'chauhan', 'nagila', 'budhathoki',
+      'dahal', 'bohora', 'bohara', 'tripathi', 'pathak', 'pandit', 'dube', 'dubey',
+      'joshi', 'bhargava', 'thapa'
     ],
   },
   {
@@ -428,12 +492,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'कात्यायन / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'वत्स गोत्र भृगु वंशको पञ्चप्रवर गोत्र हो; राणा/कुँवर र मिथिलाका प्रमुख वंशहरू यसमा पर्दछन्।',
     surnames: [
-      'राणा', 'कुँवर', 'रूपाखेती', 'दाहाल', 'लम्साल', 'झा', 'मिश्र',
-      'रायमाझी', 'विष्ट', 'थापा (खुलाल)', 'बुढाथोकी', 'खड्का'
+      'दाहाल', 'लम्साल', 'राणा (कुँवर)', 'कुँवर', 'जबरा', 'रूपाखेती', 'झा', 'ठाकुर (झा)',
+      'चौहान', 'खराल', 'खुलाल', 'जोशी', 'बुडथापा', 'बुढाथोकी (दाहाल)', 'भट्ट (नागर)',
+      'महाजन', 'मिश्र', 'रावल', 'रायमाझी', 'विष्ट', 'थापा (खुलाल)', 'खड्का'
     ],
     surnamesEn: [
-      'rana', 'kunwar', 'rupakheti', 'dahal', 'lamsal', 'jha', 'mishra',
-      'rayamajhi', 'bista', 'thapa', 'budhathoki', 'khadka'
+      'dahal', 'lamsal', 'rana', 'kunwar', 'jabra', 'rupakheti', 'jha', 'thakur',
+      'chauhan', 'kharal', 'khulal', 'joshi', 'budthapa', 'budhathoki', 'bhatta',
+      'mahajan', 'mishra', 'rawal', 'rayamajhi', 'bista', 'thapa', 'khadka'
     ],
   },
   {
@@ -453,12 +519,17 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'हुमागाईं, धमला, बन्जाडे, गुरागाईं, पंगेनी आदि धनञ्जय गोत्रीमा विश्वामित्र–मधुच्छन्दस–धनञ्जय त्रिप्रवर हुन्छ।',
     surnames: [
-      'हुमागाईं', 'धमला', 'रिजाल', 'बुढाथोकी', 'बस्याल', 'बन्जाडे',
-      'गुरागाईं', 'पंगेनी', 'बगाले', 'भण्डारी', 'भुसाल', 'खनाल', 'कुँवर'
+      'हुमागाईं / हुँमागाई', 'धमला / धमाल', 'रिजाल', 'रिमाल', 'भुसाल / भुषाल',
+      'कार्की (खुलाल)', 'पङ्गेनी / पंगेनी', 'बस्नेत', 'बस्याल', 'भण्डारी',
+      'बुढाथोकी / बढाथोकी', 'गुरागाईं', 'खनाल (खोरिया / खानाल / गरा)', 'कुँवर',
+      'ओखरेल', 'खुलाल', 'गैरिपिप्पली', 'घोडासैनी', 'डुम्रे', 'ढाँट', 'बखरेल',
+      'बुडथापा (कुँवर)', 'मरासिनी', 'पकुवाल', 'बन्जाडे', 'बगाले'
     ],
     surnamesEn: [
-      'humagain', 'dhamala', 'rijal', 'budhathoki', 'basyal', 'banjade',
-      'guragain', 'pangeni', 'bagale', 'bhandari', 'bhusal', 'khanal', 'kunwar'
+      'humagain', 'dhamala', 'dhamal', 'rijal', 'rimal', 'bhusal', 'bhushal', 'karki',
+      'khulal', 'pangeni', 'basnet', 'basyal', 'bhandari', 'budhathoki', 'badhathoki',
+      'guragain', 'khanal', 'kunwar', 'okharel', 'gairipippali', 'ghodasaini',
+      'dumre', 'dhat', 'bakharel', 'budthapa', 'marasini', 'pakuwal', 'banjade', 'bagale'
     ],
   },
   {
@@ -478,12 +549,17 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     sutra: 'आश्वलायन / पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'उप्रेती, मुदुला कार्की, बेल्बासे, कुइँकेल, मौद्गल्य कोइराला र तिमिल्सिना मुद्गल गोत्रमा पर्दछन्।',
     surnames: [
-      'उप्रेती', 'कोइराला (मौद्गल्य शाखा)', 'कार्की (मुदुला / लामा कार्की)',
-      'बेल्बासे', 'कुइँकेल', 'तिम्सिना / तिमिल्सिना', 'सिंखडा', 'पन्त', 'पाठक'
+      'उप्रेती', 'कोइराला (मौद्गल्य शाखा)', 'कार्की (खुलाल / मुदुला / लामा)',
+      'बेल्बासे / बेलवासे', 'बेल्काणी', 'कुइँकेल', 'तिम्सिना / तिमिल्सिना / तिमल्सेना',
+      'थापा (कालिकोटे)', 'सिंखडा / सिम्खडा', 'विष्ट (सिंखडा)', 'कठायत',
+      'चक्रवर्ती', 'चटर्जी', 'चट्टोपाध्याय', 'बनर्जी', 'भट्टाचार्य', 'मुखर्जी',
+      'लेकाली', 'पन्त', 'पाठक'
     ],
     surnamesEn: [
-      'upreti', 'uprety', 'koirala', 'karki', 'belbase', 'kuikel',
-      'timsina', 'timilsina', 'simkhada', 'pant', 'pathak'
+      'upreti', 'uprety', 'koirala', 'karki', 'mudula', 'belbase', 'belkani',
+      'kuikel', 'timsina', 'timilsina', 'timalsena', 'thapa', 'kalikote',
+      'simkhada', 'bista', 'kathayat', 'chakraborty', 'chatterjee', 'chattopadhyay',
+      'banerjee', 'bhattacharya', 'mukherjee', 'lekali', 'pant', 'pathak'
     ],
   },
   {
@@ -522,9 +598,18 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     veda: 'शुक्ल यजुर्वेद',
     shakha: 'माध्यन्दिनीय',
     sutra: 'पारस्कर गृह्यसूत्र',
-    sagotraRuleNe: 'ज्ञवाली, बस्याल, बजगाईं, पन्थी, मास्के आदि माण्डव्य गोत्री मानिन्छन्।',
-    surnames: ['ज्ञवाली', 'बस्याल', 'बजगाईं', 'पन्थी', 'मास्के', 'पनेरु', 'रावल', 'थापा'],
-    surnamesEn: ['gyawali', 'basyal', 'bajgain', 'panthi', 'maskey', 'paneru', 'rawal', 'thapa'],
+    sagotraRuleNe: 'ज्ञवाली, अधिकारी (चर्का), कटुवाल, बजगाईं, पन्थी, मास्के आदि माण्डव्य गोत्री मानिन्छन्।',
+    surnames: [
+      'अधिकारी (चर्का)', 'कटुवाल', 'ज्ञवाली', 'बस्याल', 'बजगाईं', 'पन्थी', 'मास्के',
+      'धिताल', 'जयकाम', 'जोशी (बजगाईं)', 'प्रधानांग', 'बिष्ट (लोखाली)',
+      'भण्डारी (बजगाईं)', 'राउल (आछामी)', 'राउले', 'लोखाडा', 'स्वाँर (बजगाईं)',
+      'पनेरु', 'रावल', 'थापा'
+    ],
+    surnamesEn: [
+      'adhikari', 'katuwal', 'gyawali', 'basyal', 'bajgain', 'panthi', 'maskey',
+      'dhital', 'jaykam', 'joshi', 'pradhanang', 'bista', 'lokhali', 'bhandari',
+      'raul', 'raule', 'lokhada', 'swar', 'paneru', 'rawal', 'thapa'
+    ],
   },
   {
     id: 'harita',
@@ -599,8 +684,14 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
     shakha: 'माध्यन्दिनीय',
     sutra: 'पारस्कर गृह्यसूत्र',
     sagotraRuleNe: 'कपिल गोत्र आङ्गिरस–कपि परम्पराअन्तर्गत आउँछ।',
-    surnames: ['काफ्ले (कपिल शाखा)', 'पन्त', 'जोशी', 'श्रेष्ठ', 'चौलागाईं'],
-    surnamesEn: ['kafle', 'pant', 'joshi', 'shrestha', 'chaulagain'],
+    surnames: [
+      'पुवाँर (विष्ट)', 'थापा', 'बोहरा / बोहारा खड्का', 'दानी (क्षेत्री)',
+      'काफ्ले (कपिल शाखा)', 'पन्त', 'जोशी', 'श्रेष्ठ', 'चौलागाईं'
+    ],
+    surnamesEn: [
+      'puwar', 'bista', 'thapa', 'bohora', 'bohara', 'khadka', 'dani',
+      'kafle', 'pant', 'joshi', 'shrestha', 'chaulagain'
+    ],
   },
   {
     id: 'kashi',
@@ -727,6 +818,82 @@ export const GOTRAWALI_DATA: GotrawaliEntry[] = [
       'rai', 'limbu', 'magar', 'rana', 'ale', 'pun', 'budha', 'gharti',
       'gurung', 'tamu', 'ghale', 'tamang', 'sunuwar', 'tharu', 'chaudhary', 'mahato', 'yadav', 'sah'
     ],
+  },
+  {
+    id: 'kautsa',
+    gotra: 'कौत्स / कुत्स',
+    gotraEn: 'Kautsa / Kutsa',
+    aliases: ['कौत्स', 'कुत्स', 'kautsa', 'kutsa'],
+    lineageGroup: 'angiras',
+    lineageLabelNe: 'आङ्गिरस (कौत्स शाखा)',
+    lineageLabelEn: 'Angiras (Kautsa)',
+    pravara: 'आङ्गिरस, मान्धाता, कौत्स (त्रिप्रवर)',
+    pravaraRishis: ['आङ्गिरस', 'मान्धाता (मान्धात्रा)', 'कौत्स'],
+    pravaraCountNe: 'त्रिप्रवर (त्र्यार्षेय)',
+    moolRishi: 'महर्षि कौत्स',
+    veda: 'शुक्ल यजुर्वेद / ऋग्वेद',
+    shakha: 'माध्यन्दिनीय',
+    sutra: 'पारस्कर गृह्यसूत्र',
+    sagotraRuleNe: 'आङ्गिरस, मान्धात्रा र कौत्स त्रिप्रवर रहने कुलहरूमा सगोत्र विवाह निषेध मानिन्छ।',
+    surnames: ['कौत्स', 'चन्द्रवंशी', 'तिवारी', 'पन्त', 'मिश्र', 'जोशी'],
+    surnamesEn: ['kautsa', 'chandravanshi', 'tiwari', 'pant', 'mishra', 'joshi'],
+  },
+  {
+    id: 'krishnatreya',
+    gotra: 'कृष्णात्रेय / कृष्णाजञ्नी',
+    gotraEn: 'Krishnatreya',
+    aliases: ['कृष्णात्रेय', 'कृष्णाजञ्नी', 'krishnatreya'],
+    lineageGroup: 'saptarishi',
+    lineageLabelNe: 'अत्रि वंश (कृष्णात्रेय शाखा)',
+    lineageLabelEn: 'Atri (Krishnatreya)',
+    pravara: 'आत्रेय, अर्चनानस, श्यावाश्व (वा वशिष्ठ, शाक्त्य, पाराशर्य)',
+    pravaraRishis: ['आत्रेय', 'अर्चनानस', 'श्यावाश्व'],
+    pravaraCountNe: 'त्रिप्रवर (त्र्यार्षेय)',
+    moolRishi: 'महर्षि कृष्णात्रेय',
+    veda: 'शुक्ल यजुर्वेद',
+    shakha: 'माध्यन्दिनीय',
+    sutra: 'पारस्कर गृह्यसूत्र',
+    sagotraRuleNe: 'कृष्णात्रेय र आत्रेय ऋषि परम्परा सम्बन्धित हुने भएकाले विवाहमा प्रवर जाँच गरिन्छ।',
+    surnames: ['कृष्णात्रेय', 'अर्याल', 'ओझा', 'पाठक', 'पाण्डे', 'जोशी'],
+    surnamesEn: ['krishnatreya', 'aryal', 'ojha', 'pathak', 'pandey', 'joshi'],
+  },
+  {
+    id: 'bhrigu',
+    gotra: 'भृगु',
+    gotraEn: 'Bhrigu',
+    aliases: ['भृग', 'आर्ष्टिषेण', 'bhrigu'],
+    lineageGroup: 'bhrigu',
+    lineageLabelNe: 'भृगु मूल वंश (पञ्चप्रवर)',
+    lineageLabelEn: 'Bhrigu Core Lineage',
+    pravara: 'भार्गव, च्यवन, आप्नुवान, आर्ष्टिषेण, आनुप (पञ्चप्रवर)',
+    pravaraRishis: ['भार्गव', 'च्यवन', 'आप्नुवान', 'आर्ष्टिषेण', 'आनुप'],
+    pravaraCountNe: 'पञ्चप्रवर (पञ्चार्षेय)',
+    moolRishi: 'महर्षि भृगु',
+    veda: 'यजुर्वेद / अथर्ववेद',
+    shakha: 'माध्यन्दिनीय',
+    sutra: 'पारस्कर गृह्यसूत्र',
+    sagotraRuleNe: 'चौहान क्षेत्री, नागिला तथा भृगु कुलका सन्ततिमा पञ्चप्रवर ऋषि मिलान हेरिन्छ।',
+    surnames: ['चौहान क्षेत्री', 'नागिला', 'भृगु', 'दुबे', 'तिवारी', 'पाण्डे'],
+    surnamesEn: ['chauhan', 'nagila', 'bhrigu', 'dube', 'tiwari', 'pandey'],
+  },
+  {
+    id: 'angiras',
+    gotra: 'आङ्गिरस / अङ्गिरस',
+    gotraEn: 'Angiras',
+    aliases: ['आंगिरस', 'अङ्गिरस', 'अंगिरस', 'angiras'],
+    lineageGroup: 'angiras',
+    lineageLabelNe: 'आङ्गिरस मूल वंश',
+    lineageLabelEn: 'Angiras Core Lineage',
+    pravara: 'आङ्गिरस, बार्हस्पत्य, भारद्वाज (वा अम्बरीष, यौवनाश्व)',
+    pravaraRishis: ['आङ्गिरस', 'बार्हस्पत्य', 'भारद्वाज'],
+    pravaraCountNe: 'त्रिप्रवर (त्र्यार्षेय)',
+    moolRishi: 'महर्षि अङ्गिरा',
+    veda: 'अथर्ववेद / यजुर्वेद',
+    shakha: 'शौनक / माध्यन्दिनीय',
+    sutra: 'पारस्कर गृह्यसूत्र',
+    sagotraRuleNe: 'आङ्गिरस मूल गोत्र भएका वंशले भारद्वाज, गौतम, गर्ग आदि सप्रवर गोत्रसँग विचार गर्नुपर्दछ।',
+    surnames: ['आङ्गिरस', 'तिवारी', 'पाठक', 'जोशी', 'दुबे', 'पन्त', 'शुक्ला'],
+    surnamesEn: ['angiras', 'tiwari', 'pathak', 'joshi', 'dube', 'pant', 'shukla'],
   },
 ];
 
@@ -871,6 +1038,128 @@ const EN_TO_NE_SURNAME_HINT: Record<string, string[]> = {
   gurung: ['गुरुङ'],
   tamang: ['तामाङ'],
   chaudhary: ['चौधरी'],
+  sangraula: ['संग्रौला'],
+  sangroula: ['संग्रौला'],
+  dhungana: ['ढुङ्गाना'],
+  dhital: ['धिताल'],
+  kharel: ['खरेल'],
+  katuwal: ['कटुवाल'],
+  katwal: ['कटुवाल'],
+  karmacharya: ['कर्माचार्य'],
+  pradhanang: ['प्रधानांग'],
+  chauhan: ['चौहान'],
+  nagila: ['नागिला'],
+  dangi: ['डाँगी'],
+  awasthi: ['अवस्थी'],
+  gaire: ['गैरे'],
+  agrawal: ['अग्रवाल'],
+  agarwal: ['अग्रवाल'],
+  gupta: ['गुप्ता'],
+  bansal: ['वंशल'],
+  mittal: ['मित्तल'],
+  modi: ['मोदी'],
+  poddar: ['पोद्दार'],
+  khetan: ['खेतान'],
+  banerjee: ['बनर्जी'],
+  chatterjee: ['चटर्जी'],
+  mukherjee: ['मुखर्जी'],
+  bhattacharya: ['भट्टाचार्य'],
+  kulkarni: ['कुलकर्णी'],
+  thami: ['थामी'],
+  majhi: ['माझी'],
+  bhetwal: ['भेटवाल'],
+  risal: ['रिसाल'],
+  rokaha: ['रोकाहा'],
+  roka: ['रोका'],
+  khatri: ['खत्री'],
+  bista: ['विष्ट', 'बिष्ट'],
+  sanjel: ['सञ्जेल'],
+  badal: ['बडाल'],
+  dhamala: ['धमला'],
+  guragain: ['गुरागाईं'],
+  banjade: ['बन्जाडे'],
+  belbase: ['बेल्बासे', 'बेलवासे'],
+  luitel: ['लुइँटेल'],
+  rimal: ['रिमाल'],
+  phuyal: ['फुयाल', 'फुँयाल'],
+  pudasaini: ['पुडासैनी'],
+  bastakoti: ['बस्ताकोटी'],
+  paneru: ['पनेरु'],
+  niraula: ['निरौला'],
+  sitaula: ['सिटौला'],
+  baskota: ['बास्कोटा'],
+  dulal: ['दुलाल'],
+  duwadi: ['दुवाडी'],
+  dawadi: ['दवाडी'],
+  marahatta: ['मरहट्ठा'],
+  kattel: ['कट्टेल', 'कटेल'],
+  bartaula: ['बर्तौला'],
+  maskey: ['मास्के'],
+  bajgain: ['बजगाईं'],
+  panthi: ['पन्थी'],
+  swar: ['स्वाँर'],
+  raule: ['राउले'],
+  dube: ['दुबे'],
+  bohora: ['बोहरा'],
+  dani: ['दानी'],
+  bam: ['बम'],
+  hamal: ['हमाल'],
+  ranabhat: ['रानाभाट'],
+  mandal: ['मण्डल'],
+  yadav: ['यादव'],
+  mahato: ['महतो'],
+  gotame: ['गोतामे'],
+  godar: ['गोदार'],
+  dotel: ['डोटेल'],
+  pahari: ['पहारी'],
+  wasti: ['वस्ती'],
+  pant: ['पन्त'],
+  panta: ['पन्त'],
+  panth: ['पन्थ'],
+  wagle: ['वाग्ले'],
+  chaulagain: ['चौलागाईं'],
+  bastola: ['बास्तोला'],
+  baniya: ['बानियाँ'],
+  gajurel: ['गजुरेल'],
+  marasini: ['मरासिनी'],
+  bhusal: ['भुसाल'],
+  bhushal: ['भुषाल'],
+  pangeni: ['पङ्गेनी', 'पंगेनी'],
+  basyal: ['बस्याल'],
+  dhungel: ['ढुङ्गेल'],
+  bidari: ['बिडारी'],
+  devkota: ['देवकोटा'],
+  lohani: ['लोहनी'],
+  prasai: ['प्रसाईं'],
+  amatya: ['अमात्य'],
+  pyakurel: ['प्याकुरेल'],
+  satyal: ['सत्याल'],
+  kuikel: ['कुइँकेल'],
+  simkhada: ['सिंखडा', 'सिम्खडा'],
+  kathayat: ['कठायत'],
+  gelal: ['गेलाल'],
+  ojha: ['ओझा'],
+  pathak: ['पाठक'],
+  pandit: ['पण्डित'],
+  thakur: ['ठाकुर'],
+  shukla: ['शुक्ला'],
+  tripathi: ['त्रिपाठी'],
+  dangal: ['दंगाल', 'दङ्गाल'],
+  mahat: ['महत'],
+  rawal: ['रावल'],
+  bogati: ['बोगटी'],
+  budhathoki: ['बुढाथोकी'],
+  rayamajhi: ['रायमाझी'],
+  silwal: ['सिलवाल'],
+  gadtaula: ['गड्तौला'],
+  badu: ['बडु'],
+  chalise: ['चालिसे'],
+  mudbhari: ['मुडभरी'],
+  tandon: ['टण्डन'],
+  bardewa: ['बर्देवा'],
+  baraili: ['बराइली'],
+  chudal: ['चुँडाल'],
+  dhimal: ['धिमाल'],
 };
 
 function mapEnglishQueryToNepaliSurnames(entry: GotrawaliEntry, cleanQuery: string): string[] {

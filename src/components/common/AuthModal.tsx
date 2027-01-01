@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Language } from '../../types';
+import { useBackButtonHandler } from '../../utils/backNavigation';
 
 interface Props {
   language?: Language;
@@ -61,6 +62,7 @@ export const AuthModal: React.FC<Props> = ({
     loginAsSuperAdmin,
     logout,
   } = useAuth();
+  useBackButtonHandler(isAuthModalOpen, () => closeAuthModal(), 60, 'auth-modal');
 
   const [adminPin, setAdminPin] = useState('');
   const [gmailInput, setGmailInput] = useState('');

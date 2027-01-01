@@ -419,6 +419,24 @@ export const MobileDashboardGrid: React.FC<MobileDashboardGridProps> = ({
             </span>
           </button>
 
+          {/* 1b. Srimad Devi Bhagavata Mahapurana */}
+          <button
+            onPointerDown={() => prefetchTab('path')}
+            onMouseEnter={() => prefetchTab('path')}
+            onClick={() => (onOpenPathBook ? onOpenPathBook('deviBhagavata') : onSelectTab('path'))}
+            className="group flex flex-col items-center justify-center p-2 sm:p-3 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-red-950/75 via-stone-900/90 to-amber-950/45 border border-red-700/50 shadow-md hover:border-amber-400 active:scale-95 transition-all text-center aspect-[1/1.08] sm:aspect-square cursor-pointer"
+          >
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-red-950/70 border border-red-600/50 flex items-center justify-center mb-1 shadow-xs group-hover:scale-105 transition-transform">
+              <span className="text-xl sm:text-2xl">🌺</span>
+            </div>
+            <span className="text-[10.5px] sm:text-xs font-bold text-amber-100 leading-tight">
+              {lang === 'ne' ? 'देवी भागवत' : 'Devi Bhagavata'}
+            </span>
+            <span className="text-[8.5px] sm:text-[9px] text-red-300 font-medium mt-0.5 leading-tight">
+              {lang === 'ne' ? '१२ स्कन्ध कथासार' : '12 Skandhas'}
+            </span>
+          </button>
+
           {/* 2. Saptah Mandap Puja */}
           <button
             onPointerDown={() => prefetchTab('path')}

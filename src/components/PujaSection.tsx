@@ -2,21 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calculator,
-  Calendar,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
   ListOrdered,
   Loader2,
-  MapPin,
   Minus,
   Plus,
   Printer,
   RotateCcw,
   Search,
-  SlidersHorizontal,
-  User,
   X,
 } from 'lucide-react';
 import { Language } from '../types';
@@ -32,9 +28,7 @@ import {
   resolveLiveSankalpaBlockText,
   SankalpaInput,
   SankalpaSegmentKind,
-  SankalpaTitleSuffix,
 } from '../utils/sankalpaEngine';
-import { DistrictLocationSelect } from './common/DistrictLocationSelect';
 import {
   AgnisthapanaChapter,
   BhagavataSkandhaKey,
@@ -54,6 +48,7 @@ import {
   formatMandalChakraText,
   formatHinduVivahDarpanText,
   formatBhagavataMahapuranaText,
+  formatDeviBhagavataText,
   formatHinduDharmaVigyanaText,
   getAllCachedBhagavataSkandhas,
   getAllCachedPujaChapters,
@@ -717,6 +712,40 @@ const VIGYANA_STEP_LABELS = [
   '७. संस्कार–प्रतीक (४९–५५)',
 ];
 
+const DEVI_BHAGAVATA_QUICK_JUMPS = [
+  { id: 'devi-bhagavata-mahatmya', label: 'माहात्म्य' },
+  { id: 'devi-bhagavata-skandha-1', label: '१. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-2', label: '२. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-3', label: '३. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-4', label: '४. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-5', label: '५. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-6', label: '६. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-7', label: '७. देवीगीता' },
+  { id: 'devi-bhagavata-skandha-8', label: '८. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-9', label: '९. पञ्चप्रकृति' },
+  { id: 'devi-bhagavata-skandha-10', label: '१०. स्कन्ध' },
+  { id: 'devi-bhagavata-skandha-11', label: '११. गायत्री विधि' },
+  { id: 'devi-bhagavata-skandha-12', label: '१२. मणिद्वीप' },
+  { id: 'devi-bhagavata-parayana', label: 'पारायण विधि' },
+];
+
+const DEVI_BHAGAVATA_STEP_LABELS = [
+  'माहात्म्य',
+  '१. प्रथम (२० अ.)',
+  '२. द्वितीय (१२ अ.)',
+  '३. तृतीय (३० अ.)',
+  '४. चतुर्थ (२५ अ.)',
+  '५. पञ्चम (३५ अ.)',
+  '६. षष्ठ (३१ अ.)',
+  '७. सप्तम / देवीगीता',
+  '८. अष्टम (२४ अ.)',
+  '९. नवम (५० अ.)',
+  '१०. दशम (१३ अ.)',
+  '११. एकादश (२४ अ.)',
+  '१२. द्वादश (१४ अ.)',
+  'पारायण–आरती',
+];
+
 interface PujaMenuItemMeta {
   id: PujaSubMenu;
   orderNe: string;
@@ -908,6 +937,19 @@ const PUJA_MENU_ITEMS: PujaMenuItemMeta[] = [
       'Why? Precious Book with Scientific Answers to Beliefs & Curiosities of Hinduism (55 Q&As in Nepali)',
     sectionsCount: 7,
   },
+  {
+    id: 'deviBhagavata',
+    orderNe: '१७',
+    icon: '🌺',
+    category: 'path',
+    titleNe: 'श्रीमद्देवीभागवत महापुराण',
+    titleEn: 'Srimad Devi Bhagavata Mahapurana',
+    subtitleNe:
+      'माहात्म्य, १२ स्कन्धको नेपाली कथासार (३१८ अध्याय), संस्कृत श्लोक, देवीगीता र नवाह्न पारायण विधि',
+    subtitleEn:
+      'Mahatmya, 12 Skandhas Nepali Kathasar (318 Chapters), Sanskrit Shlokas, Devi Gita & Parayana Vidhi',
+    sectionsCount: 14,
+  },
 ];
 
 export const PujaSection: React.FC<PujaSectionProps> = ({
@@ -1008,22 +1050,25 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
   const [vigyanaStepsDone, setVigyanaStepsDone] = useState<number[]>([]);
   const [vigyanaSearchQuery, setVigyanaSearchQuery] = useState<string>('');
 
+  // Srimad Devi Bhagavata 14-part tracker + 108 Navarna Japa counter + single-section view
+  const [deviBhagavataCompleted, setDeviBhagavataCompleted] = useState<number[]>([]);
+  const [deviBhagavataJapaCount, setDeviBhagavataJapaCount] = useState<number>(0);
+  const [selectedDeviBhagavataId, setSelectedDeviBhagavataId] = useState<string>('devi-bhagavata-mahatmya');
+
   const [copiedFull, setCopiedFull] = useState<boolean>(false);
 
   // Live Panchang + Yajamana Sankalpa auto-fill state
   const browserSync = useMemo(() => detectBrowserTimezoneSync(), []);
-  const [locationKey, setLocationKey] = useState<string>(() => browserSync.locationKey || 'Kathmandu');
+  const locationKey = browserSync.locationKey || 'Kathmandu';
   const [liveNow, setLiveNow] = useState<Date>(() => new Date());
-  const [sankalpaMomentMode, setSankalpaMomentMode] = useState<'live' | 'sunrise'>('live');
   const activeLocation = useMemo(() => resolvePanchangLocation(locationKey), [locationKey]);
   const livePanchang = useMemo(
-    () => getAstronomicalPanchang(liveNow, locationKey, undefined, sankalpaMomentMode === 'live'),
-    [liveNow, locationKey, sankalpaMomentMode]
+    () => getAstronomicalPanchang(liveNow, locationKey, undefined, true),
+    [liveNow, locationKey]
   );
   const [sankalpaProfile, setSankalpaProfile] = useState<SankalpaInput>(() =>
-    loadSavedSankalpaProfile(resolvePanchangLocation(browserSync.locationKey || 'Kathmandu'))
+    loadSavedSankalpaProfile(resolvePanchangLocation(locationKey))
   );
-  const [showSankalpaEditor, setShowSankalpaEditor] = useState<boolean>(false);
 
   // Keep Panchang live every minute so Tithi/Miti/Nakshatra update automatically
   useEffect(() => {
@@ -1039,34 +1084,6 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
       setSankalpaProfile(loadSavedSankalpaProfile(activeLocation));
     }
   }, [activeSubMenu, activeLocation]);
-
-  // Persist edits made directly inside Puja Path quick-fill bar
-  const updateSankalpaProfile = (patch: Partial<SankalpaInput>) => {
-    setSankalpaProfile((prev) => {
-      const next = { ...prev, ...patch };
-      if (typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(SANKALPA_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore storage quota errors
-        }
-      }
-      return next;
-    });
-  };
-
-  const handleSelectPanchangLocation = (nextKey: string) => {
-    setLocationKey(nextKey);
-    const loc = resolvePanchangLocation(nextKey);
-    const cleanProvince = (loc.provinceNe || '').replace(/\s*प्रदेश$/, '').trim();
-    const cleanCity = (loc.nameNe || '').replace(/\(.*?\)/g, '').trim();
-    updateSankalpaProfile({
-      deshaScope: loc.isInternational ? 'abroad' : 'nepal',
-      countryNe: loc.countryNe || 'नेपाल',
-      provinceNe: loc.isInternational ? loc.provinceNe || '' : cleanProvince,
-      mandalaNe: loc.isInternational ? cleanCity : loc.districtNe || cleanCity,
-    });
-  };
 
   const renderLiveSankalpaText = (rawText: string): React.ReactNode => {
     const segments = resolveLiveSankalpaBlockSegments(
@@ -1294,9 +1311,35 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
     });
   }, [activeSubMenu, activeChapters, vigyanaSearchQuery]);
 
+  const filteredDeviBhagavataChapters = useMemo(() => {
+    if (activeSubMenu !== 'deviBhagavata') return activeChapters;
+    const match = activeChapters.find((ch) => ch.id === selectedDeviBhagavataId);
+    return match ? [match] : activeChapters.length > 0 ? [activeChapters[0]] : [];
+  }, [activeSubMenu, activeChapters, selectedDeviBhagavataId]);
+
+  const activeDeviBhagavataAdhyayas = useMemo(() => {
+    if (activeSubMenu !== 'deviBhagavata' || filteredDeviBhagavataChapters.length === 0) return [];
+    const ch = filteredDeviBhagavataChapters[0];
+    const jumps: Array<{ id: string; label: string; title: string }> = [];
+    let count = 0;
+    ch.blocks.forEach((b, bIdx) => {
+      if (b.kind === 'h3' && b.text.startsWith('अध्याय ')) {
+        count++;
+        jumps.push({
+          id: `${ch.id}-block-${bIdx}`,
+          label: `अ.${toDevanagariDigits(count)}`,
+          title: b.text,
+        });
+      }
+    });
+    return jumps;
+  }, [activeSubMenu, filteredDeviBhagavataChapters]);
+
   const readerChapters =
     activeSubMenu === 'bhagavataMahapurana'
       ? filteredBhagavataChapters
+      : activeSubMenu === 'deviBhagavata'
+      ? filteredDeviBhagavataChapters
       : activeSubMenu === 'hinduDharmaVigyana'
       ? filteredVigyanaChapters
       : activeChapters;
@@ -1371,6 +1414,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
       ? DARPAN_QUICK_JUMPS
       : activeSubMenu === 'bhagavataMahapurana'
       ? BHAGAVATA_QUICK_JUMPS
+      : activeSubMenu === 'deviBhagavata'
+      ? DEVI_BHAGAVATA_QUICK_JUMPS
       : activeSubMenu === 'hinduDharmaVigyana'
       ? VIGYANA_QUICK_JUMPS
       : AGNI_QUICK_JUMPS;
@@ -1514,6 +1559,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
         ? formatHinduVivahDarpanText(chapters)
         : activeSubMenu === 'bhagavataMahapurana'
         ? formatBhagavataMahapuranaText(chapters)
+        : activeSubMenu === 'deviBhagavata'
+        ? formatDeviBhagavataText(chapters)
         : activeSubMenu === 'hinduDharmaVigyana'
         ? formatHinduDharmaVigyanaText(chapters)
         : formatAgnisthapanaText(chapters);
@@ -1549,8 +1596,21 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
     });
   };
 
+  const selectDeviBhagavataSection = (id: string) => {
+    setSelectedDeviBhagavataId(id);
+    setShowTocDrawer(false);
+    setVisibleChapterCount(1);
+    requestAnimationFrame(() => {
+      readerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  };
+
   const scrollToSection = (id: string) => {
     setShowTocDrawer(false);
+    if (activeSubMenu === 'deviBhagavata') {
+      selectDeviBhagavataSection(id);
+      return;
+    }
     let listForIndex = readerChapters;
     if (activeSubMenu === 'bhagavataMahapurana') {
       const grp = findBhagavataSkandhaGroup(id);
@@ -1669,6 +1729,12 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
 
   const toggleVigyanaStep = (num: number) => {
     setVigyanaStepsDone((prev) =>
+      prev.includes(num) ? prev.filter((x) => x !== num) : [...prev, num].sort((a, b) => a - b)
+    );
+  };
+
+  const toggleDeviBhagavataSection = (num: number) => {
+    setDeviBhagavataCompleted((prev) =>
       prev.includes(num) ? prev.filter((x) => x !== num) : [...prev, num].sort((a, b) => a - b)
     );
   };
@@ -1937,6 +2003,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                   ? 'वैदिक विवाह दर्पण ८-क्रम र मङ्गल १०८ जप'
                   : activeSubMenu === 'bhagavataMahapurana'
                   ? 'भागवत १२ स्कन्ध पारायण क्रम र द्वादशाक्षरी १०८ जप'
+                  : activeSubMenu === 'deviBhagavata'
+                  ? 'देवीभागवत १२ स्कन्ध पारायण क्रम र नवार्ण १०८ जप'
                   : activeSubMenu === 'hinduDharmaVigyana'
                   ? 'हिन्दू धर्म र विज्ञान — ७ खण्ड अध्ययन ट्र्याकर'
                   : 'पञ्चगव्य परिमाण गणना र गायत्री जप काउन्टर'
@@ -1972,6 +2040,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                   ? 'विवाह दर्पण'
                   : activeSubMenu === 'bhagavataMahapurana'
                   ? 'स्कन्ध पारायण'
+                  : activeSubMenu === 'deviBhagavata'
+                  ? 'नवाह्न / जप'
                   : activeSubMenu === 'hinduDharmaVigyana'
                   ? 'अध्ययन क्रम'
                   : 'गणना / जप'}
@@ -2034,6 +2104,47 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                     title={ch.title}
                   >
                     अ.{toDevanagariDigits(idx + 1)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : activeSubMenu === 'deviBhagavata' ? (
+          <div className="w-full px-4 sm:px-8 lg:px-12 pb-2 space-y-1.5 border-t border-stone-100 pt-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto text-xs font-bold [&::-webkit-scrollbar]:hidden">
+              {DEVI_BHAGAVATA_QUICK_JUMPS.map((tab) => {
+                const isActive =
+                  (filteredDeviBhagavataChapters[0]?.id || selectedDeviBhagavataId) === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => selectDeviBhagavataSection(tab.id)}
+                    className={`shrink-0 px-2.5 py-1 rounded-lg border cursor-pointer whitespace-nowrap transition-colors ${
+                      isActive
+                        ? 'bg-[#8b1d1d] text-white border-[#8b1d1d]'
+                        : 'bg-stone-100 text-[#8b1d1d] border-stone-200 hover:bg-stone-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            {activeDeviBhagavataAdhyayas.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] font-bold [&::-webkit-scrollbar]:hidden">
+                <span className="text-stone-500 shrink-0">अध्याय:</span>
+                {activeDeviBhagavataAdhyayas.map((adj) => (
+                  <button
+                    key={adj.id}
+                    type="button"
+                    onClick={() =>
+                      document.getElementById(adj.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                    className="shrink-0 px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[#8b1d1d] cursor-pointer whitespace-nowrap"
+                    title={adj.title}
+                  >
+                    {adj.label}
                   </button>
                 ))}
               </div>
@@ -2106,6 +2217,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                   ? 'वैदिक विवाह दर्पण विषय सूची'
                   : activeSubMenu === 'bhagavataMahapurana'
                   ? 'श्रीमद्भागवत महापुराण विषय सूची'
+                  : activeSubMenu === 'deviBhagavata'
+                  ? 'श्रीमद्देवीभागवत विषय सूची'
                   : activeSubMenu === 'hinduDharmaVigyana'
                   ? 'हिन्दू धर्म र विज्ञान विषय सूची'
                   : 'अग्निस्थापना विषय सूची'}{' '}
@@ -2232,19 +2345,32 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                 })}
               </div>
             ) : (
-              activeChapters.map((chapter, idx) => (
-                <button
-                  key={chapter.id}
-                  type="button"
-                  onClick={() => scrollToSection(chapter.id)}
-                  className="text-left px-3 py-2 rounded-xl hover:bg-stone-100 text-sm font-semibold text-stone-800 cursor-pointer border border-transparent hover:border-stone-200 flex items-baseline gap-2"
-                >
-                  <span className="text-xs font-bold text-[#8b1d1d] shrink-0">
-                    {toDevanagariDigits(idx + 1)}.
-                  </span>
-                  <span>{chapter.title}</span>
-                </button>
-              ))
+              activeChapters.map((chapter, idx) => {
+                const isSelectedDevi =
+                  activeSubMenu === 'deviBhagavata' &&
+                  (filteredDeviBhagavataChapters[0]?.id || selectedDeviBhagavataId) === chapter.id;
+                return (
+                  <button
+                    key={chapter.id}
+                    type="button"
+                    onClick={() => scrollToSection(chapter.id)}
+                    className={`text-left px-3 py-2 rounded-xl text-sm font-semibold cursor-pointer border flex items-baseline gap-2 transition-colors ${
+                      isSelectedDevi
+                        ? 'bg-[#8b1d1d] text-white border-[#8b1d1d]'
+                        : 'hover:bg-stone-100 text-stone-800 border-transparent hover:border-stone-200'
+                    }`}
+                  >
+                    <span
+                      className={`text-xs font-bold shrink-0 ${
+                        isSelectedDevi ? 'text-amber-100' : 'text-[#8b1d1d]'
+                      }`}
+                    >
+                      {toDevanagariDigits(idx + 1)}.
+                    </span>
+                    <span>{chapter.title}</span>
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
@@ -3418,6 +3544,82 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                   </div>
                 </div>
               </div>
+            ) : activeSubMenu === 'deviBhagavata' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="bg-white border border-stone-300 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-sm text-[#8b1d1d] block">
+                        नवार्ण मूलमन्त्र जप (१ माला = १०८)
+                      </span>
+                      <span className="text-xs text-[#1558c0] font-bold">
+                        ॐ ऐं ह्रीं क्लीं चामुण्डायै विच्चे ॥
+                      </span>
+                    </div>
+                    {deviBhagavataJapaCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDeviBhagavataJapaCount(0)}
+                        className="text-xs font-bold text-[#8b1d1d] cursor-pointer"
+                      >
+                        रिसेट
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeviBhagavataJapaCount((c) => (c >= NAVARNA_TARGET ? NAVARNA_TARGET : c + 1))
+                    }
+                    className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold cursor-pointer ${
+                      deviBhagavataJapaCount >= NAVARNA_TARGET
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-[#1558c0] hover:bg-[#10479e] text-white'
+                    }`}
+                  >
+                    {deviBhagavataJapaCount >= NAVARNA_TARGET
+                      ? '✓ १०८ नवार्ण मन्त्र जप (१ माला) सम्पन्न भयो'
+                      : `जप गन्नुहोस् (${toDevanagariDigits(deviBhagavataJapaCount)} / १०८)`}
+                  </button>
+                </div>
+
+                <div className="bg-white border border-stone-300 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-[#8b1d1d]">
+                      देवीभागवत माहात्म्य, १२ स्कन्ध र पारायण ({toDevanagariDigits(deviBhagavataCompleted.length)} / १४)
+                    </span>
+                    {deviBhagavataCompleted.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDeviBhagavataCompleted([])}
+                        className="text-xs font-bold text-[#8b1d1d] cursor-pointer"
+                      >
+                        रिसेट
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                    {DEVI_BHAGAVATA_STEP_LABELS.map((label, idx) => {
+                      const num = idx + 1;
+                      const done = deviBhagavataCompleted.includes(num);
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => toggleDeviBhagavataSection(num)}
+                          className={`px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border text-left truncate ${
+                            done
+                              ? 'bg-[#8b1d1d] text-white border-[#8b1d1d]'
+                              : 'bg-stone-100 text-stone-800 border-stone-300 hover:bg-stone-200'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             ) : activeSubMenu === 'hinduDharmaVigyana' ? (
               <div className="bg-white border border-stone-300 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -3569,181 +3771,12 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
             ? 'वैदिक विवाह दर्पणः — सम्पूर्ण मन्त्रार्थ सहित विवाह विधिः'
             : activeSubMenu === 'bhagavataMahapurana'
             ? 'श्रीमद्भागवत महापुराण — मोटे अक्षर मूल संस्कृत श्लोक एवं छन्दोबद्ध नेपाली श्लोक (१२ स्कन्ध)'
+            : activeSubMenu === 'deviBhagavata'
+            ? 'श्रीमद्देवीभागवत महापुराण — कथासार, संस्कृत + नेपाली'
             : activeSubMenu === 'hinduDharmaVigyana'
             ? '«क्यों?» — हिन्दू धर्मका मान्यता एवं जिज्ञासाहरूको विज्ञानसम्मत उत्तर (नेपाली अनुवाद सहित)'
             : 'अग्निस्थापना — सम्पूर्ण विधि'}
         </h1>
-
-        {/* Live Sankalpa Tithi/Miti Auto-Update Banner & Quick Yajamana Fill (hidden for non-ritual science book) */}
-        {activeSubMenu !== 'hinduDharmaVigyana' && (
-        <div className="bg-stone-50 border border-stone-300 rounded-2xl p-3 sm:p-4 space-y-3 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0b4fd6] bg-blue-100 border border-blue-300 px-2.5 py-1 rounded-lg">
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {toDevanagariDigits(livePanchang.bsDateStr)} · {livePanchang.samvatsara} संवत्सर ·{' '}
-                  {livePanchang.chandraMasa} {livePanchang.tithi} · {livePanchang.vara} ·{' '}
-                  {livePanchang.nakshatra}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1 font-bold text-[#b45309] bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-lg">
-                <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {sankalpaProfile.kshetraNe || sankalpaProfile.mandalaNe || activeLocation.nameNe}
-                </span>
-              </span>
-              {(sankalpaProfile.gotra || sankalpaProfile.yajamanaName) && (
-                <span className="inline-flex items-center gap-1 font-bold text-[#047857] bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-lg">
-                  <User className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {sankalpaProfile.gotra ? `${sankalpaProfile.gotra} गोत्र` : ''}
-                    {sankalpaProfile.gotra && sankalpaProfile.yajamanaName ? ' · ' : ''}
-                    {sankalpaProfile.yajamanaName}
-                  </span>
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowSankalpaEditor((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
-                showSankalpaEditor
-                  ? 'bg-[#8b1d1d] text-white border-[#8b1d1d]'
-                  : 'bg-white hover:bg-stone-100 text-[#8b1d1d] border-stone-300'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{showSankalpaEditor ? 'सङ्कल्प विवरण लुकाउनुहोस्' : 'गोत्र / नाम / स्थान भर्नुहोस्'}</span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-bold">
-            <span className="text-stone-600">सङ्कल्प रङ सङ्केत:</span>
-            <span className="text-[#0b4fd6] bg-blue-50 border border-blue-300 px-2 py-0.5 rounded">
-              तिथि–मिति–पञ्चाङ्ग (Live)
-            </span>
-            <span className="text-[#b45309] bg-amber-50 border border-amber-300 px-2 py-0.5 rounded">
-              देश–स्थान
-            </span>
-            <span className="text-[#047857] bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded">
-              यजमान / गोत्र / प्रवर
-            </span>
-            <span className="text-[#7e22ce] bg-purple-50 border border-purple-300 px-2 py-0.5 rounded">
-              भर्न बाँकी (अमुक)
-            </span>
-          </div>
-
-          {showSankalpaEditor && (
-            <div className="pt-3 border-t border-stone-200 space-y-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1 bg-white border border-stone-300 rounded-lg p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setSankalpaMomentMode('live')}
-                    className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
-                      sankalpaMomentMode === 'live'
-                        ? 'bg-[#0b4fd6] text-white'
-                        : 'text-stone-700 hover:bg-stone-100'
-                    }`}
-                  >
-                    अहिलेको समय (तत्काल तिथि)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSankalpaMomentMode('sunrise')}
-                    className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
-                      sankalpaMomentMode === 'sunrise'
-                        ? 'bg-[#8b1d1d] text-white'
-                        : 'text-stone-700 hover:bg-stone-100'
-                    }`}
-                  >
-                    सूर्योदय (प्रातः ०६:३०)
-                  </button>
-                </div>
-                <span className="text-[11px] font-semibold text-stone-600">
-                  वर्तमान तिथि समाप्ति: {livePanchang.tithiEndApprox}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-stone-700 mb-1">
-                  पञ्चाङ्ग स्थान (Location)
-                </label>
-                <DistrictLocationSelect
-                  lang={lang}
-                  value={locationKey}
-                  onChange={handleSelectPanchangLocation}
-                  compact
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-700 mb-1">
-                  ठाउँ / नगर / ग्राम
-                </label>
-                <input
-                  type="text"
-                  value={sankalpaProfile.kshetraNe}
-                  onChange={(e) => updateSankalpaProfile({ kshetraNe: e.target.value })}
-                  placeholder="जस्तै: पशुपति / पाटन"
-                  className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-900 text-xs focus:outline-none focus:border-[#8b1d1d]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-700 mb-1">गोत्र</label>
-                <input
-                  type="text"
-                  value={sankalpaProfile.gotra}
-                  onChange={(e) => updateSankalpaProfile({ gotra: e.target.value })}
-                  placeholder="जस्तै: कश्यप"
-                  className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-900 text-xs focus:outline-none focus:border-[#8b1d1d]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-stone-700 mb-1">प्रवर</label>
-                <input
-                  type="text"
-                  value={sankalpaProfile.pravara}
-                  onChange={(e) => updateSankalpaProfile({ pravara: e.target.value })}
-                  placeholder="जस्तै: त्र्यार्षेय"
-                  className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-900 text-xs focus:outline-none focus:border-[#8b1d1d]"
-                />
-              </div>
-              <div className="flex gap-1.5">
-                <div className="flex-1">
-                  <label className="block text-[11px] font-bold text-stone-700 mb-1">यजमान नाम</label>
-                  <input
-                    type="text"
-                    value={sankalpaProfile.yajamanaName}
-                    onChange={(e) => updateSankalpaProfile({ yajamanaName: e.target.value })}
-                    placeholder="रामप्रसाद"
-                    className="w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-900 text-xs focus:outline-none focus:border-[#8b1d1d]"
-                  />
-                </div>
-                <div className="w-24">
-                  <label className="block text-[11px] font-bold text-stone-700 mb-1">सम्बोधन</label>
-                  <select
-                    value={sankalpaProfile.titleSuffix}
-                    onChange={(e) =>
-                      updateSankalpaProfile({ titleSuffix: e.target.value as SankalpaTitleSuffix })
-                    }
-                    className="w-full bg-white border border-stone-300 rounded-lg px-1.5 py-1.5 text-stone-900 text-xs focus:outline-none"
-                  >
-                    <option value="शर्मणोहं">शर्मा</option>
-                    <option value="वर्मणोहं">वर्मा</option>
-                    <option value="गुप्तोहं">गुप्तः</option>
-                    <option value="दाशोहं">दासः</option>
-                    <option value="देव्याहं">देवी</option>
-                  </select>
-                </div>
-              </div>
-              </div>
-            </div>
-          )}
-        </div>
-        )}
 
         {activeSubMenu === 'hinduDharmaVigyana' && (
           <div className="bg-stone-50 border border-stone-300 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs print:hidden">
@@ -3960,7 +3993,9 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                   }`}
                 >
                   <h2 className="font-bold text-[#8b1d1d]" style={h2Style}>
-                    {toDevanagariDigits(chapterIdx + 1)}. {chapter.title}
+                    {activeSubMenu === 'deviBhagavata'
+                      ? chapter.title
+                      : `${toDevanagariDigits(chapterIdx + 1)}. ${chapter.title}`}
                   </h2>
 
               {/* Scriptural Panchagavya Ratio Note inside Agnisthapana Chapter 1 */}
@@ -3988,7 +4023,12 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                 {chapter.blocks.map((block, bIdx) => {
                   if (block.kind === 'h3') {
                     return (
-                      <h3 key={bIdx} className="font-bold text-[#1558c0] pt-2" style={h3Style}>
+                      <h3
+                        key={bIdx}
+                        id={activeSubMenu === 'deviBhagavata' ? `${chapter.id}-block-${bIdx}` : undefined}
+                        className="font-bold text-[#1558c0] pt-2 scroll-mt-32"
+                        style={h3Style}
+                      >
                         {block.text}
                       </h3>
                     );
@@ -4054,6 +4094,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
           (activeSubMenu === 'hinduVivahDarpan' && (darpanStepsDone.length > 0 || darpanJapaCount > 0)) ||
           (activeSubMenu === 'bhagavataMahapurana' &&
             (bhagavataCompleted.length > 0 || bhagavataJapaCount > 0)) ||
+          (activeSubMenu === 'deviBhagavata' &&
+            (deviBhagavataCompleted.length > 0 || deviBhagavataJapaCount > 0)) ||
           (activeSubMenu === 'hinduDharmaVigyana' && vigyanaStepsDone.length > 0)) && (
           <div className="pt-4 print:hidden">
             <button
@@ -4090,6 +4132,8 @@ export const PujaSection: React.FC<PujaSectionProps> = ({
                 setDarpanJapaCount(0);
                 setBhagavataCompleted([]);
                 setBhagavataJapaCount(0);
+                setDeviBhagavataCompleted([]);
+                setDeviBhagavataJapaCount(0);
                 setVigyanaStepsDone([]);
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-300 bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-800 cursor-pointer"

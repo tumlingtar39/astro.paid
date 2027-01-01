@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PANDIT_INFO } from '../data/astrologyData';
 import { Language } from '../types';
-import { Sparkles, Compass, Info, Phone, Calendar, Globe, X, BookOpen, User, Heart, LayoutGrid, Home, Settings, FileText, Flame } from 'lucide-react';
+import { Sparkles, Info, Phone, Calendar, Globe, X, BookOpen, User, LayoutGrid, Home, Settings, Flame, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSubscription } from '../context/SubscriptionContext';
 import { useAccessibility } from '../context/AppSettingsContext';
@@ -79,136 +79,57 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [mobileMenuOpen, showInfoModal]);
 
-  const tabs = [
+  const JYOTISH_GROUP = ['jyotish', 'kundali', 'dasha', 'china17', 'phalit', 'milan', 'rashifal', 'numerology', 'vastu', 'assistant'];
+  const KARMAKANDA_GROUP = ['karmakanda', 'puja', 'mahur', 'sankalpa'];
+
+  const bottomTabs = [
     {
       id: 'home',
-      labelNe: '🏠 होम (Home)',
-      labelEn: '🏠 Home',
-      shortNe: 'होम',
-      shortEn: 'Home',
+      prefetchId: 'home',
+      labelNe: 'Home',
+      labelEn: 'Home',
       icon: Home,
-      descNe: 'वैदिक ज्योतिष गृह, ४-कलम ग्रिड मेनु र सम्पूर्ण सेवाहरू',
-      descEn: 'Vedic Astrology Home, 4-column grid & quick tools',
+      isActive: (tab: string) => tab === 'home' || tab === 'dashboard',
     },
     {
-      id: 'kundali',
-      labelNe: 'कुण्डली',
-      labelEn: 'Kundali',
-      shortNe: 'कुण्डली',
-      shortEn: 'Kundali',
+      id: 'jyotish',
+      prefetchId: 'kundali',
+      labelNe: 'ज्योतिष',
+      labelEn: 'Jyotish',
       icon: Sparkles,
-      descNe: 'लग्न कुण्डली, नवमांश कुण्डली र ग्रह स्थिति (निःशुल्क)',
-      descEn: 'Lagna Kundali, Navamsha Kundali & Planetary Positions (Free)',
+      isActive: (tab: string) => JYOTISH_GROUP.includes(tab),
     },
     {
-      id: 'china17',
-      labelNe: 'पूरा चिना (१७ कुण्डली सहितको चिना)',
-      labelEn: 'Full Cheena (17 Kundali)',
-      shortNe: 'पूरा चिना',
-      shortEn: 'Full Cheena',
-      icon: Sparkles,
-      descNe: '१ जन्म लग्न + १६ वर्ग कुण्डली (षोडशवर्ग), परम्परागत चिना, दशा र फलित (सदस्यता)',
-      descEn: '17 Kundali Charts, Traditional Cheena, 16 Shodashvarga & Predictions (Member)',
-    },
-    {
-      id: 'phalit',
-      labelNe: 'चिना फलित',
-      labelEn: 'China Phalit (Predictions)',
-      shortNe: 'फलित',
-      shortEn: 'Phalit',
-      icon: BookOpen,
-      descNe: 'प्रत्येक वर्षको दशा, अन्तर्दशा, १२ भाव र विदेश यात्रा विश्लेषण (सदस्यता)',
-      descEn: 'Year-by-year Dasha, 12 Bhavas & Overseas analysis (Member)',
-    },
-    {
-      id: 'milan',
-      labelNe: 'कुण्डली मिलान',
-      labelEn: 'Kundali Milan',
-      shortNe: 'मिलान',
-      shortEn: 'Milan',
-      icon: Heart,
-      descNe: 'अष्टकूट ३६ गुण, षडाष्टक/नवपञ्चक, नाडी र माङ्गलिक दोष (निःशुल्क)',
-      descEn: '36 Guna Ashtakoot, Bhakoot & Manglik matching (Free)',
-    },
-    {
-      id: 'numerology',
-      labelNe: 'अंक ज्योतिष',
-      labelEn: 'Numerology',
-      shortNe: 'अंक ज्योतिष',
-      shortEn: 'Numbers',
-      icon: Compass,
-      descNe: 'मूलांक, भाग्यांक, नामांक र भाग्यशाली अंक विश्लेषण (निःशुल्क)',
-      descEn: 'Birth number, Life path & Lucky numbers (Free)',
-    },
-    {
-      id: 'vastu',
-      labelNe: 'वास्तु शास्त्र',
-      labelEn: 'Vastu Shastra',
-      shortNe: 'वास्तु',
-      shortEn: 'Vastu',
-      icon: Compass,
-      descNe: 'घर, पसल र कार्यालयका दिशा दोष निवारण एवं वैदिक उपाय (निःशुल्क)',
-      descEn: 'Directional harmony & Vedic remedies for home and workplace (Free)',
-    },
-    {
-      id: 'rashifal',
-      labelNe: 'पञ्चाङ्ग र राशिफल',
-      labelEn: 'Panchang & Rashifal',
-      shortNe: 'पञ्चाङ्ग र राशिफल',
-      shortEn: 'Panchang & Rashifal',
-      icon: Calendar,
-      descNe: 'पञ्चाङ्ग, मुहूर्त, साईत, बृहत् संकल्प र १२ राशिको फल (निःशुल्क)',
-      descEn: 'Panchang, Muhurat, Sait, Vedic Sankalpa & Horoscope (Free)',
-    },
-    {
-      id: 'mahur',
-      labelNe: 'माहुर / लग्न लेखन',
-      labelEn: 'Mahur / Lagna',
-      shortNe: 'माहुर / लग्न',
-      shortEn: 'Mahur',
-      icon: FileText,
-      descNe: 'विवाह तथा व्रतबन्धको माहुर र लग्नपत्रिका स्वतः तयार गर्ने (निःशुल्क)',
-      descEn: 'Auto-filled Vivaha & Bratabandha Lagna Patrika (Free)',
-    },
-    {
-      id: 'gotrawali',
-      labelNe: 'गोत्रावली',
-      labelEn: 'Gotrawali',
-      shortNe: 'गोत्रावली',
-      shortEn: 'Gotrawali',
-      icon: BookOpen,
-      descNe: 'थरबाट गोत्र र गोत्रबाट प्रवर, ऋषि, वेद र शाखा खोज्ने विस्तृत गोत्रावली',
-      descEn: 'Comprehensive Gotrawali with surname search & Pravara details',
-    },
-    {
-      id: 'mantra',
-      labelNe: 'मन्त्र / जप',
-      labelEn: 'Mantras & Japa',
-      shortNe: 'मन्त्र',
-      shortEn: 'Mantras',
-      icon: Sparkles,
-      descNe: 'नवग्रह र योगिनी तान्त्रिक/वैदिक मन्त्र, जप संख्या र डिजिटल माला (१०८ दाना)',
-      descEn: 'Navagraha & Yogini Mantras, Dashansh & 108-bead Digital Mala',
-    },
-    {
-      id: 'puja',
+      id: 'karmakanda',
+      prefetchId: 'puja',
       labelNe: 'कर्मकाण्ड',
       labelEn: 'Karmakanda',
-      shortNe: 'कर्मकाण्ड',
-      shortEn: 'Karmakanda',
       icon: Flame,
-      descNe: 'अग्निस्थापना, रूद्री, सप्तशती, शिलान्यास, जन्मोत्सव, विवाह, कालसर्प र वास्तुशान्ति',
-      descEn: 'Agnisthapana, Rudri, Saptashati, Shilanyas, Janmotsava, Vivah, Kalasarpa & Vastu Shanti',
+      isActive: (tab: string) => KARMAKANDA_GROUP.includes(tab),
     },
     {
       id: 'path',
-      labelNe: 'भागवत, गीता र मण्डप',
-      labelEn: 'Puranas, Gita & Mandap',
-      shortNe: 'ग्रन्थ / मण्डप',
-      shortEn: 'Books',
+      prefetchId: 'path',
+      labelNe: 'ग्रन्थ',
+      labelEn: 'Granth',
       icon: BookOpen,
-      descNe: 'श्रीमद्भागवत महापुराण, सप्ताह मण्डप पूजा, मण्डल चक्र ज्ञान, श्रीमद्भगवद्गीता र धर्म–विज्ञान (किन?)',
-      descEn: 'Bhagavata Mahapurana, Saptah Mandap Puja, Mandal Chakra, Bhagavad Gita & Dharma Science',
+      isActive: (tab: string) => tab === 'path',
+    },
+    {
+      id: 'mantra',
+      prefetchId: 'mantra',
+      labelNe: 'मन्त्र',
+      labelEn: 'Mantra',
+      icon: null, // renders sacred ॐ emblem
+      isActive: (tab: string) => tab === 'mantra',
+    },
+    {
+      id: 'gotrawali',
+      prefetchId: 'gotrawali',
+      labelNe: 'गोत्रावली',
+      labelEn: 'Gotrawali',
+      icon: Users,
+      isActive: (tab: string) => tab === 'gotrawali',
     },
   ];
 
@@ -326,30 +247,36 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </header>
 
-      {/* Universal Bottom Navigation Dock - All Menu items (Home, Kundali, 17 China, Phalit...) placed at the bottom */}
+      {/* Bottom Navigation Dock — Limited to 6 Core Menus */}
       <nav
         aria-label="Main Navigation Dock"
-        className="fixed bottom-0 sm:bottom-2 left-0 right-0 sm:left-1/2 sm:-translate-x-1/2 z-40 bg-amber-950/95 backdrop-blur-xl border-t sm:border border-amber-800/80 sm:border-amber-500/40 sm:rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-2xl px-1.5 sm:px-3 py-1.5 sm:py-2 pb-safe max-w-5xl w-full sm:w-[96%] transition-all print:hidden"
+        className="fixed bottom-0 sm:bottom-2 left-0 right-0 sm:left-1/2 sm:-translate-x-1/2 z-40 bg-amber-950/95 backdrop-blur-xl border-t sm:border border-amber-800/80 sm:border-amber-500/40 sm:rounded-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-2xl px-1 sm:px-2.5 py-1.5 sm:py-2 pb-safe max-w-2xl w-full sm:w-[94%] transition-all print:hidden"
       >
-        <div className="flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar scroll-smooth px-1">
-          {tabs.map((tab) => {
+        <div className="grid grid-cols-6 gap-1 sm:gap-2">
+          {bottomTabs.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeTab === tab.id || (tab.id === 'home' && activeTab === 'dashboard');
+            const isActive = tab.isActive(activeTab);
             return (
               <button
                 key={tab.id}
-                onPointerDown={() => prefetchTab(tab.id)}
-                onMouseEnter={() => prefetchTab(tab.id)}
+                onPointerDown={() => tab.prefetchId !== 'home' && prefetchTab(tab.prefetchId)}
+                onMouseEnter={() => tab.prefetchId !== 'home' && prefetchTab(tab.prefetchId)}
                 onClick={() => handleTabChange(tab.id)}
-                className={`shrink-0 flex flex-col items-center justify-center py-1 sm:py-1.5 px-2 sm:px-3 rounded-xl transition-all duration-200 select-none active:scale-95 cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-1 sm:py-1.5 px-0.5 sm:px-2 rounded-xl transition-all duration-200 select-none active:scale-95 cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-stone-950 font-black shadow-md border border-amber-200 min-w-[60px] sm:min-w-[76px] scale-[1.02]'
-                    : 'text-amber-200/90 hover:text-amber-50 hover:bg-amber-900/60 bg-amber-900/30 border border-amber-800/40 min-w-[54px] sm:min-w-[70px]'
+                    ? 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 text-stone-950 font-black shadow-md border border-amber-200'
+                    : 'text-amber-200/90 hover:text-amber-50 hover:bg-amber-900/60 bg-amber-900/25 border border-amber-800/40'
                 }`}
               >
-                <Icon className={`w-4 h-4 sm:w-4.5 sm:h-4.5 mb-0.5 ${isActive ? 'text-stone-950 stroke-[2.5]' : 'text-amber-400 stroke-[1.75]'}`} />
-                <span className="text-[10px] sm:text-[11px] whitespace-nowrap leading-tight font-bold">
-                  {lang === 'ne' ? tab.shortNe : tab.shortEn}
+                {Icon ? (
+                  <Icon className={`w-4 h-4 sm:w-[18px] sm:h-[18px] mb-0.5 shrink-0 ${isActive ? 'text-stone-950 stroke-[2.5]' : 'text-amber-400 stroke-[1.85]'}`} />
+                ) : (
+                  <span className={`font-serif font-bold text-sm sm:text-base leading-4 mb-0.5 shrink-0 ${isActive ? 'text-stone-950' : 'text-amber-400'}`}>
+                    ॐ
+                  </span>
+                )}
+                <span className="text-[9.5px] sm:text-[11px] whitespace-nowrap leading-tight font-bold truncate max-w-full">
+                  {lang === 'ne' ? tab.labelNe : tab.labelEn}
                 </span>
               </button>
             );
